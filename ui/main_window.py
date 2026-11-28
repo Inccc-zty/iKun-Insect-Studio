@@ -90,6 +90,8 @@ TEXT = {
         "st_edit": "微调", "st_fallback": "系数退回内置",
         "head_dbl_hint": "这张没标到头：拖一下头点，点「完成」即可",
         "no_write": "不写",
+        "ev_single": "单张曝光",
+        "ev_single_tip": "只改这一张的曝光（1/3 档），边改边看；点「完成」后写入 XMP。",
         "edit_hint": "微调：拖框边/角",
         "edit_tip": "拖框边/角改大小，拖框内移动；改身体或整体会自动重算裁切；完成后写回 XMP",
         "commit": "完成", "cancel": "取消",
@@ -246,6 +248,8 @@ TEXT = {
         "st_edit": "fine-tuned", "st_fallback": "fallback to built-in",
         "head_dbl_hint": "No head point on this one: drag it, then press Done",
         "no_write": "not set",
+        "ev_single": "单张曝光",
+        "ev_single_tip": "只改这一张的曝光（1/3 档），边改边看；点「完成」后写入 XMP。",
         "edit_hint": "Drag edges/corners",
         "edit_tip": "Drag edges/corners to resize, inside to move; body/full changes refit the crop; Apply writes XMP",
         "commit": "Apply", "cancel": "Cancel",
@@ -1148,6 +1152,8 @@ class MainWindow(QMainWindow):
         self.sp_evb.setSuffix(" EV")
         self.sp_evb.setValue(float(self.cfg.get("ev_bias") or 0.0))
         self.sp_evb.setToolTip(self._t("ev_bias_tip"))
+        self.l_ev1.setText(self._t("ev_single"))
+        self.sp_ev1.setToolTip(self._t("ev_single_tip"))
         self.sp_evb.valueChanged.connect(self._evb_changed)
         self.sp_evb.setMinimumWidth(96)
         g4 = group(self._t("ev_bias"), self.sp_evb)
@@ -1328,6 +1334,20 @@ class MainWindow(QMainWindow):
         self.l_edit = QLabel(self._t("edit_hint"))
         self.l_edit.setObjectName("hint")
         self.l_edit.setToolTip(self._t("edit_tip"))
+        self.l_ev1 = QLabel(self._t("ev_single"))
+        self.l_ev1.setObjectName("fieldLabel")
+        eb.addWidget(self.l_ev1)
+        self.sp_ev1 = QDoubleSpinBox()
+        self.sp_ev1.setRange(-5.0, 5.0)
+        self.sp_ev1.setSingleStep(1 / 3)
+        self.sp_ev1.setDecimals(1)
+        self.sp_ev1.setSuffix(" EV")
+        self.sp_ev1.setToolTip(self._t("ev_single_tip"))
+        self.sp_ev1.setMinimumWidth(96)
+        self.sp_ev1.valueChanged.connect(self._ev1_changed)
+        eb.addWidget(self.sp_ev1)
+        eb.addSpacing(6)
+
         self.b_commit = _mini(QPushButton(self._t("commit")), 12)
         self.b_commit.setObjectName("primary")
         self.b_commit.clicked.connect(self._commit_edit)
@@ -1990,6 +2010,8 @@ class MainWindow(QMainWindow):
         self.cb_ratio.setCurrentIndex(min(_idx, self.cb_ratio.count() - 1))
         self.cb_ratio.setToolTip(self._t("ratio_tip"))
         self.sp_evb.setToolTip(self._t("ev_bias_tip"))
+        self.l_ev1.setText(self._t("ev_single"))
+        self.sp_ev1.setToolTip(self._t("ev_single_tip"))
         self.cb_ratio.blockSignals(False)
 
         self.b_lang.setText(self._t("lang"))
@@ -2314,10 +2336,39 @@ class MainWindow(QMainWindow):
                               tuple(r["crop"]), head)
         self._edit_task = t
         self._edit_dirty = False
+        try:
+            self.sp_ev1.blockSignals(True)
+            self.sp_ev1.setValue(float(r.get("ev") or 0.0))
+            self.sp_ev1.blockSignals(False)
+        except Exception:      # noqa: BLE001
+            pass
         self._preview_pin = t.path
         self._last_preview = None
         self.edit_bar.show()
         self.status.showMessage(self._t("edit_hint"), 6000)
+
+    def _ev1_changed(self, v):
+        """单张曝光：吸附 1/3 档，立刻重画这一张。"""
+        snapped = round(round(float(v) / (1 / 3)) * (1 / 3), 1)
+        if abs(snapped - float(v)) > 1e-6:
+            self.sp_ev1.blockSignals(True)
+            self.sp_ev1.setValue(snapped)
+            self.sp_ev1.blockSignals(False)
+        t = self._edit_task
+        if t is None:
+            return
+        r = t.result or {}
+        self._edit_dirty = True
+        if not self.cfg.get("preview_exposure", True):
+            return
+        keep = {k: self.preview.box(k) for k in ("crop", "core", "full", "head")}
+        try:
+            pm = pil_to_pixmap(self.engine.edit_base(t.path, r, ev=snapped))
+        except Exception:      # noqa: BLE001
+            return
+        if pm is None or keep["crop"] is None:
+            return
+        self.preview.set_edit(pm, keep["core"], keep["full"], keep["crop"], keep["head"])
 
     def _on_edit_changed(self, kind):
         self._edit_dirty = True
@@ -2348,6 +2399,8 @@ class MainWindow(QMainWindow):
         core = self.preview.box("core")
         full = self.preview.box("full")
         try:
+            if t.result is not None:
+                t.result["ev"] = round(float(self.sp_ev1.value()), 3)
             self.engine.commit_crop(t.path, crop, head=head, core=core, full=full)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "", str(e))
