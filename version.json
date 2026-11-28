@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "date": "2026-11-26",
-  "notes": "新增 macOS（Apple Silicon）版本；设备自动按 cuda → mps → cpu 选择；模型缓存路径改为跨平台。",
-  "url": "https://github.com/Inccc-zty/iKun-Insect-Studio/releases/tag/v1.0.6"
+  "version": "1.0.7",
+  "date": "2026-11-28",
+  "notes": "曝光补偿（全局 + 单张微调）、裁切比例改为等面积、固定比例不再切腿、训练去重、只读日志接口。",
+  "url": "https://github.com/Inccc-zty/iKun-Insect-Studio/releases/tag/v1.0.7"
 }

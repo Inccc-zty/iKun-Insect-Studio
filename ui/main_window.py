@@ -1152,8 +1152,6 @@ class MainWindow(QMainWindow):
         self.sp_evb.setSuffix(" EV")
         self.sp_evb.setValue(float(self.cfg.get("ev_bias") or 0.0))
         self.sp_evb.setToolTip(self._t("ev_bias_tip"))
-        self.l_ev1.setText(self._t("ev_single"))
-        self.sp_ev1.setToolTip(self._t("ev_single_tip"))
         self.sp_evb.valueChanged.connect(self._evb_changed)
         self.sp_evb.setMinimumWidth(96)
         g4 = group(self._t("ev_bias"), self.sp_evb)
@@ -2009,7 +2007,12 @@ class MainWindow(QMainWindow):
         self.cb_ratio.addItems(self._t("ratios"))
         self.cb_ratio.setCurrentIndex(min(_idx, self.cb_ratio.count() - 1))
         self.cb_ratio.setToolTip(self._t("ratio_tip"))
-        self.sp_evb.setToolTip(self._t("ev_bias_tip"))
+        if hasattr(self, "sp_evb"):
+            self.sp_evb.setToolTip(self._t("ev_bias_tip"))
+        if hasattr(self, "l_ev1"):
+            self.l_ev1.setText(self._t("ev_single"))
+        if hasattr(self, "sp_ev1"):
+            self.sp_ev1.setToolTip(self._t("ev_single_tip"))
         self.l_ev1.setText(self._t("ev_single"))
         self.sp_ev1.setToolTip(self._t("ev_single_tip"))
         self.cb_ratio.blockSignals(False)
@@ -3248,11 +3251,12 @@ THEMES["dark"] = """
 * { outline: none; }
 QWidget#root, QMainWindow { background:#0f1412; }
 QWidget#trainpage { background:#0f1412; }
-QSplitter { background:#0f1412; }
-QSplitter::handle { background:#242b28; }
-QSplitter::handle:horizontal { width:4px; }
-QSplitter::handle:vertical { height:4px; }
-QSplitter::handle:hover { background:#3f8f6b; }
+QSplitter { background:transparent; }
+QSplitter::handle { background:transparent; }
+QSplitter::handle:horizontal { width:6px; }
+QSplitter::handle:vertical { height:6px; }
+QSplitter::handle:hover { background:rgba(63,143,107,80); border-radius:3px; }
+QSplitter::handle:pressed { background:rgba(63,143,107,140); border-radius:3px; }
 QStatusBar { background:#0f1412; color:#8b9793; border:none; }
 QStatusBar::item { border:none; }
 
@@ -3341,11 +3345,12 @@ QStatusBar::item { border:none; }
 """
 
 THEMES["light"] = """
-QSplitter { background:#f7faf8; }
-QSplitter::handle { background:#dde5e0; }
-QSplitter::handle:horizontal { width:4px; }
-QSplitter::handle:vertical { height:4px; }
-QSplitter::handle:hover { background:#3f8f6b; }
+QSplitter { background:transparent; }
+QSplitter::handle { background:transparent; }
+QSplitter::handle:horizontal { width:6px; }
+QSplitter::handle:vertical { height:6px; }
+QSplitter::handle:hover { background:rgba(63,143,107,46); border-radius:3px; }
+QSplitter::handle:pressed { background:rgba(63,143,107,110); border-radius:3px; }
 QStatusBar { background:#f7faf8; color:#4f5b56; border:none; }
 QStatusBar::item { border:none; }
 * { outline: none; }
