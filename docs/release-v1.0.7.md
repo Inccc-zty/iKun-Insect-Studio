@@ -86,10 +86,10 @@ GET /api/errors           → 本次失败的照片与异常信息
 
 ## 下载
 
-| 平台 | 文件 | 说明 |
-|---|---|---|
-| Windows | `iKunInsectStudio_v1.0.7.zip.001` / `.002` / `.003` + `join-parts.bat` | 合并后解压，替换 `exe` 与 `_internal\`，保留 `data\` |
-| macOS | `iKunInsectStudio_macOS_arm64.zip` | Apple 芯片（M1+）；解压后把 `.app` 拖进「应用程序」 |
+| 平台 | 文件 | 大小 | 说明 |
+|---|---|---:|---|
+| Windows | `iKunInsectStudio_v1.0.7.zip.001` / `.002` / `.003` + `join-parts.bat` | 3.38 GB | 合并后解压，替换 `exe` 与 `_internal\`，保留 `data\` |
+| macOS | `iKunInsectStudio_macOS_arm64.zip` | 795 MB | Apple 芯片（M1+）；解压后把 `.app` 拖进「应用程序」 |
 
 **Mac 版首次打开**若提示“无法验证开发者”，右键点图标选「打开」，或执行一次：
 
