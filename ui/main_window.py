@@ -154,6 +154,9 @@ TEXT = {
         "model_auto_switched": "已自动切到新训练的模型：{n}",
         "model_pick": "点这里选择要用的模型",
         "ver_now": "当前版本 {v}",
+        "dev_cuda": "计算设备：CUDA · {n}（自动）",
+        "dev_mps": "计算设备：Apple GPU（MPS，自动）",
+        "dev_cpu": "计算设备：CPU（没检测到可用显卡）——会很慢，建议换有显卡的机器",
         "check_update": "检查更新",
         "upd_patch": "下载并更新（{m} MB）",
         "upd_dling": "正在下载… {p}%",
@@ -318,6 +321,9 @@ TEXT = {
         "model_auto_switched": "Switched to the newly trained model: {n}",
         "model_pick": "Click to pick a model",
         "ver_now": "Version {v}",
+        "dev_cuda": "Device: CUDA · {n} (auto)",
+        "dev_mps": "Device: Apple GPU (MPS, auto)",
+        "dev_cpu": "Device: CPU (no usable GPU found) — much slower",
         "check_update": "Check for updates",
         "upd_patch": "Download and update ({m} MB)",
         "upd_dling": "Downloading… {p}%",
@@ -1304,19 +1310,12 @@ class MainWindow(QMainWindow):
         g4 = group(self._t("ev_bias"), self.sp_evb)
         pg.addLayout(g4, 1, 0)
 
-        self.cb_dev = ArrowCombo()
-        self.cb_dev.addItems(["CUDA", "CPU"])
-        self.cb_dev.setCurrentIndex(0 if self.cfg.get("device") == "cuda" else 1)
-        self.cb_dev.currentIndexChanged.connect(self._cfg_changed)
-        g3 = group(self._t("device"), self.cb_dev)
-        pg.addLayout(g3, 1, 1)
 
         self.cb_mode.setFixedWidth(132)
         self.cb_seg.setMinimumWidth(100)
-        self.cb_dev.setMinimumWidth(88)
         self.cb_ratio.setMinimumWidth(104)
         self._top_groups = [(g1, "mode"), (g2, "precision"), (g_r, "ratio"),
-                            (g4, "ev_bias"), (g3, "device")]
+                            (g4, "ev_bias")]
 
         h.addStretch(1)
         self.b_lang = _mini(QPushButton(self._t("lang")), 12)
@@ -1844,18 +1843,22 @@ class MainWindow(QMainWindow):
         self.b_patch.setObjectName("primary")
         self.b_patch.hide()
         self.b_patch.clicked.connect(self._start_patch)
+        self.l_dev = QLabel("")
+        self.l_dev.setObjectName("hint")
         self.l_upd = QLabel("")
         self.l_upd.setObjectName("hint")
         row.addWidget(self.l_ver)
         row.addWidget(self.b_update)
         row.addWidget(self.b_patch)
         row.addWidget(self.b_open_rel)
+        row.addWidget(self.l_dev)
         row.addWidget(self.l_upd, 1)
         v.addLayout(row)
         self.about = QTextEdit()
         self.about.setReadOnly(True)
         self.about.setObjectName("log")
         self._refresh_models()
+        self._refresh_device_label()
         try:
             self.l_speed.setText(self._t("speed_na"))
             self.l_eta.setText(self._t("eta_na"))
@@ -1922,6 +1925,20 @@ class MainWindow(QMainWindow):
         self.status.showMessage(self._t("upd_dled"), 3000)
         _u.launch_apply(bat)
         QApplication.instance().quit()
+
+    def _refresh_device_label(self):
+        """显示实际用的设备——用户不用选，但要能看见。"""
+        try:
+            dev = self.engine.pick_device()
+            if dev == "cuda":
+                import torch
+                self.l_dev.setText(self._t("dev_cuda", n=torch.cuda.get_device_name(0)))
+            elif dev == "mps":
+                self.l_dev.setText(self._t("dev_mps"))
+            else:
+                self.l_dev.setText(self._t("dev_cpu"))
+        except Exception:      # noqa: BLE001
+            self.l_dev.setText("")
 
     def _render_update(self):
         """按当前语言重画「检查更新」那一行（切语言时会调用）。"""
@@ -2321,6 +2338,7 @@ class MainWindow(QMainWindow):
         self.l_maint.setText(self._t("reset_note"))
         self.b_reset.setText(self._t("reset_btn"))
         self._refresh_models()
+        self._refresh_device_label()
         try:
             self.l_speed.setText(self._t("speed_na"))
             self.l_eta.setText(self._t("eta_na"))
@@ -2840,7 +2858,7 @@ class MainWindow(QMainWindow):
     def _cfg_changed(self):
         mode = ["both", "crop", "exposure"][self.cb_mode.currentIndex()]
         seg = [768, 512, 384][max(0, min(2, self.cb_seg.currentIndex()))]
-        dev = "cuda" if self.cb_dev.currentIndex() == 0 else "cpu"
+        dev = "auto"          # 由引擎自己挑：CUDA → MPS → CPU
         self.cfg.update(mode=mode, seg_size=seg, device=dev)
 
     def _start(self):
@@ -3076,7 +3094,7 @@ class MainWindow(QMainWindow):
 
         # 控件回默认
         for cb, idx in ((self.cb_mode, 0), (self.cb_seg, 0),
-                        (self.cb_dev, 0), (self.cb_policy, 0)):
+                        (self.cb_policy, 0)):
             cb.blockSignals(True)
             cb.setCurrentIndex(idx)
             cb.blockSignals(False)

@@ -166,6 +166,9 @@ def main():
               f"{inv['bytes'] / 1e6:.1f} MB，已恢复出厂状态", flush=True)
 
     cfg = Config()
+    # 设备不再让用户选：一律 auto（CUDA → MPS → CPU）。老配置里的 cuda/cpu 迁过来。
+    if str(cfg.get("device") or "").lower() != "auto":
+        cfg.update(device="auto")
     _adapt_vram(cfg)
     eng = Engine(cfg)
     tr = Trainer(cfg, eng)
