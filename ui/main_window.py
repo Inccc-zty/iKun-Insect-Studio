@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import time
 
 from PySide6.QtCore import (Qt, QTimer, Signal, QRect, QRectF, QPointF, QSize, QThread,
@@ -657,8 +658,6 @@ class _ThinHandle(QSplitterHandle):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         dark = bool(getattr(self.window(), "_dark", True))
-        # 先铺一层卡片色：缝和卡片同色，看起来就是“透明/不存在”
-        p.fillRect(self.rect(), QColor("#16232e" if dark else "#ffffff"))
         if not self._pressed:
             p.end()
             return
@@ -3599,7 +3598,7 @@ QLabel#curName { color:#dde5e0; font-size:12px; font-weight:600; }
 
 QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
 QFrame#card { background:#16232e; border:1px solid #2a3b49; border-radius:20px; }
-QLabel#preview { background:#0b0f0d; border:1px solid #2a3b49; border-radius:8px;
+QLabel#preview { background:transparent; border:none;
     color:#8ea3ae; font-size:13px; }
 
 QTabWidget::pane { border:none; background:transparent; }
@@ -3613,7 +3612,7 @@ QPushButton { background:#1b2b38; border:1px solid #2a3b49; padding:7px 16px;
 QPushButton:hover { background:#2a3b49; border-color:#3d4542; }
 QPushButton:pressed { background:#12202b; }
 QPushButton#primary { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
-    stop:0 #1fae55, stop:1 #0f7a37); border:1px solid #9ad6b6; color:#ffffff; font-weight:600; }
+    stop:0 #47a49d, stop:1 #336e99); border:1px solid #2a6b66; color:#f2fbfb; font-weight:600; }
 QPushButton#primary:hover { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
     stop:0 #52b4ac, stop:1 #3a7dab); }
 QPushButton#ghost { background:transparent; border:1px solid #2a3b49; color:#a3afaa; }
@@ -3662,7 +3661,7 @@ QListWidget#listbox::item:selected { background:#26453a; color:#eaf4ee; }
 QScrollArea { background:transparent; border:none; }
 QScrollArea > QWidget > QWidget { background:transparent; }
 
-QTextEdit#log { background:#0d1211; border:1px solid #2a3b49; border-radius:8px;
+QTextEdit#log { background:#16232e; border:1px solid #2a3b49; border-radius:8px;
     color:#b3bfb9; padding:8px; }
 
 QCheckBox { color:#a3afaa; font-size:13px; spacing:7px; }
@@ -3720,7 +3719,7 @@ QPushButton { background:#ffffff; border:1px solid #e2ebe4; padding:7px 16px;
 QPushButton:hover { background:#f2f7f4; border-color:#bccfc5; }
 QPushButton:pressed { background:#e8f0eb; }
 QPushButton#primary { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
-    stop:0 #336e99, stop:1 #0b6b2e); border:1px solid #2e4e77; color:#ffffff; font-weight:600; }
+    stop:0 #336e99, stop:1 #2e4e77); border:1px solid #24405f; color:#f6fbfa; font-weight:600; }
 QPushButton#primary:hover { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
     stop:0 #3d80b0, stop:1 #2e4e77); border-color:#24405f; }
 QPushButton#ghost { background:transparent; border:1px solid #e2ebe4; color:#42504a; }
