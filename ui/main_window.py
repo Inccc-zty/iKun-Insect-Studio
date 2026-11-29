@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QDoubleSpinBox,
     QSizePolicy, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
-    QComboBox, QListWidget, QListWidgetItem, QProgressBar, QSplitter,
+    QComboBox, QListWidget, QListWidgetItem, QProgressBar, QSplitter, QSplitterHandle,
     QTabWidget, QLineEdit, QFileDialog, QMessageBox, QGroupBox, QGridLayout, QScrollArea,
     QCheckBox, QTextEdit, QHeaderView, QFrame, QToolButton,
     QStyledItemDelegate, QStyle, QStyleOptionViewItem, QApplication,
@@ -596,6 +596,48 @@ class QueueDelegate(QStyledItemDelegate):
             else ("#c98a2a" if not selected else "#f0c987")
 
 
+class _ThinHandle(QSplitterHandle):
+    """分隔手柄：平时看不见，鼠标移上来才画一小段绿线。"""
+
+    def __init__(self, orientation, parent):
+        super().__init__(orientation, parent)
+        self._hot = False
+        self.setMouseTracking(True)
+
+    def enterEvent(self, e):
+        self._hot = True
+        self.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._hot = False
+        self.update()
+        super().leaveEvent(e)
+
+    def paintEvent(self, e):
+        if not self._hot:
+            return
+        from PySide6.QtGui import QPainter, QColor
+        from PySide6.QtCore import QRectF
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        if self.orientation() == Qt.Vertical:
+            h = self.height() * 0.55
+            r = QRectF((self.width() - 3) / 2, (self.height() - h) / 2, 3, h)
+        else:
+            w = self.width() * 0.55
+            r = QRectF((self.width() - w) / 2, (self.height() - 3) / 2, w, 3)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(63, 143, 107, 170))
+        p.drawRoundedRect(r, 1.5, 1.5)
+        p.end()
+
+
+class _ThinSplitter(QSplitter):
+    def createHandle(self):
+        return _ThinHandle(self.orientation(), self)
+
+
 class _EvSpin(QDoubleSpinBox):
     """曝光补偿框：点上下箭头后不要选中整段文字（那样特别难看）。"""
 
@@ -1149,6 +1191,8 @@ class MainWindow(QMainWindow):
             box.setSpacing(6)
             lb = QLabel(label)
             lb.setObjectName("fieldLabel")
+            lb.setFixedWidth(70)
+            lb.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             box.addWidget(lb)
             box.addWidget(widget)
             box._label = lb
@@ -1191,10 +1235,11 @@ class MainWindow(QMainWindow):
         self.sp_evb.setSingleStep(1 / 3)      # 跟 Lightroom 一样按 1/3 档
         self.sp_evb.setDecimals(1)
         self.sp_evb.setSuffix(" EV")
+        self.sp_evb.setButtonSymbols(QDoubleSpinBox.PlusMinus)
         self.sp_evb.setValue(float(self.cfg.get("ev_bias") or 0.0))
         self.sp_evb.setToolTip(self._t("ev_bias_tip"))
         self.sp_evb.valueChanged.connect(self._evb_changed)
-        self.sp_evb.setMinimumWidth(96)
+        self.sp_evb.setFixedWidth(132)
         g4 = group(self._t("ev_bias"), self.sp_evb)
         pg.addLayout(g4, 1, 0)
 
@@ -1205,7 +1250,7 @@ class MainWindow(QMainWindow):
         g3 = group(self._t("device"), self.cb_dev)
         pg.addLayout(g3, 1, 1)
 
-        self.cb_mode.setMinimumWidth(132)
+        self.cb_mode.setFixedWidth(132)
         self.cb_seg.setMinimumWidth(100)
         self.cb_dev.setMinimumWidth(88)
         self.cb_ratio.setMinimumWidth(104)
@@ -1301,12 +1346,16 @@ class MainWindow(QMainWindow):
 
         # 预览区（开关 + 图例 + 预览 + 数字）与拼版区之间可拖动
         top_box = QWidget()
+        top_box.setObjectName("subcard")
+        top_box.setAttribute(Qt.WA_StyledBackground, True)
         tlay = QVBoxLayout(top_box)
-        tlay.setContentsMargins(0, 0, 0, 0)
+        tlay.setContentsMargins(10, 8, 10, 8)
         tlay.setSpacing(7)
         sheet_box = QWidget()
+        sheet_box.setObjectName("subcard")
+        sheet_box.setAttribute(Qt.WA_StyledBackground, True)
         slay = QVBoxLayout(sheet_box)
-        slay.setContentsMargins(0, 0, 0, 0)
+        slay.setContentsMargins(10, 8, 10, 8)
         slay.setSpacing(4)
 
         ph = QHBoxLayout()
@@ -1358,7 +1407,6 @@ class MainWindow(QMainWindow):
             {"protect": 0, "skip_all": 1, "force": 2}.get(self.engine.policy(), 0))
         self.cb_policy.setToolTip(self._t("policy_tip"))
         _fit_combo(self.cb_policy)
-        _fit_combo(self.cb_mode)
         self.cb_policy.currentIndexChanged.connect(self._policy_changed)
         ph.addWidget(self.cb_policy)
         ph.addSpacing(14)
@@ -1381,6 +1429,7 @@ class MainWindow(QMainWindow):
         self.sp_ev1.setSingleStep(1 / 3)
         self.sp_ev1.setDecimals(1)
         self.sp_ev1.setSuffix(" EV")
+        self.sp_ev1.setButtonSymbols(QDoubleSpinBox.PlusMinus)
         self.sp_ev1.setToolTip(self._t("ev_single_tip"))
         self.sp_ev1.setMinimumWidth(96)
         self.sp_ev1.valueChanged.connect(self._ev1_changed)
@@ -1464,11 +1513,11 @@ class MainWindow(QMainWindow):
         self.grid.setSelectionMode(QAbstractItemView.SingleSelection)
         self.grid.itemClicked.connect(self._on_grid_clicked)
         slay.addWidget(self.grid)
-        self.split_right = QSplitter(Qt.Vertical)
+        self.split_right = _ThinSplitter(Qt.Vertical)
         self.split_right.setChildrenCollapsible(False)
         self.split_right.addWidget(top_box)
         self.split_right.addWidget(sheet_box)
-        self.split_right.setHandleWidth(9)
+        self.split_right.setHandleWidth(12)
         self.split_right.setStretchFactor(0, 1)
         self.split_right.setStretchFactor(1, 1)
         top_box.setMinimumHeight(240)
@@ -2133,7 +2182,6 @@ class MainWindow(QMainWindow):
         self.b_theme.setText(self._t("to_light" if self._theme == "dark" else "to_dark"))
         _fit_width(self.b_theme)
         _fit_combo(self.cb_policy)
-        _fit_combo(self.cb_mode)
         self.b_start.setText(self._t("start"))
         self.b_pause.setText(self._t("resume") if self.engine.paused else self._t("pause"))
 
@@ -3361,10 +3409,10 @@ THEMES["dark"] = """
 * { outline: none; }
 QWidget#root, QMainWindow { background:#0f1412; }
 QWidget#trainpage { background:#0f1412; }
-QSplitter { background:transparent; }
-QSplitter::handle { background:#2b3231; }
-QSplitter::handle:horizontal { width:8px; }
-QSplitter::handle:vertical { height:9px; }
+QSplitter { background:#0f1412; }
+QSplitter::handle { background:transparent; }
+QSplitter::handle:horizontal { width:8px; background:transparent; }
+QSplitter::handle:vertical { height:10px; background:transparent; }
 QSplitter::handle:hover { background:rgba(63,143,107,90); border-radius:4px; }
 QSplitter::handle:pressed { background:rgba(63,143,107,150); border-radius:4px; }
 QStatusBar { background:#0f1412; color:#8b9793; border:none; }
@@ -3380,6 +3428,7 @@ QLabel#hint { color:#8b9793; font-size:12px; }
 QLabel#stat { color:#a3afaa; font-size:12px; }
 QLabel#curName { color:#dde5e0; font-size:12px; font-weight:600; }
 
+QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
 QFrame#card { background:#161b19; border:1px solid #242b28; border-radius:10px; }
 QLabel#preview { background:#0b0f0d; border:1px solid #242b28; border-radius:8px;
     color:#8b9793; font-size:13px; }
@@ -3406,8 +3455,7 @@ QComboBox { background:#191f1d; border:1px solid #2b3231; padding:6px 8px;
 QDoubleSpinBox { background:#191f1d; border:1px solid #2b3231; padding:6px 8px;
     border-radius:7px; color:#cdd8d2; min-width:96px; }
 QDoubleSpinBox:hover { border-color:#3d4542; }
-QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:16px; border:none;
-    background:transparent; }
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:18px; }
 QComboBox:hover { border-color:#3d4542; }
 QComboBox::drop-down { border:none; width:18px; }
 QComboBox QAbstractItemView { background:#191f1d; border:1px solid #2b3231;
@@ -3460,10 +3508,10 @@ QStatusBar::item { border:none; }
 """
 
 THEMES["light"] = """
-QSplitter { background:transparent; }
-QSplitter::handle { background:#dde5e0; }
-QSplitter::handle:horizontal { width:8px; }
-QSplitter::handle:vertical { height:9px; }
+QSplitter { background:#0f1412; }
+QSplitter::handle { background:transparent; }
+QSplitter::handle:horizontal { width:8px; background:transparent; }
+QSplitter::handle:vertical { height:10px; background:transparent; }
 QSplitter::handle:hover { background:rgba(63,143,107,70); border-radius:4px; }
 QSplitter::handle:pressed { background:rgba(63,143,107,120); border-radius:4px; }
 QStatusBar { background:#f7faf8; color:#4f5b56; border:none; }
@@ -3482,6 +3530,8 @@ QLabel#hint { color:#4f5b56; font-size:12px; }
 QLabel#stat { color:#42504a; font-size:12px; }
 QLabel#curName { color:#1b241f; font-size:12px; font-weight:600; }
 
+QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
+QWidget#subcard { background:#fbfdfc; border:1px solid #cfdcd4; border-radius:10px; }
 QFrame#card { background:#ffffff; border:1px solid #e0e8e4; border-radius:10px; }
 QLabel#preview { background:#eef3f0; border:1px solid #dfe7e2; border-radius:8px;
     color:#4f5b56; font-size:13px; }
@@ -3508,8 +3558,7 @@ QComboBox { background:#ffffff; border:1px solid #d7e1db; padding:6px 8px;
 QDoubleSpinBox { background:#ffffff; border:1px solid #d7e1db; padding:6px 8px;
     border-radius:7px; color:#26322d; min-width:96px; }
 QDoubleSpinBox:hover { border-color:#bccfc5; }
-QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:16px; border:none;
-    background:transparent; }
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:18px; }
 QComboBox:hover { border-color:#bccfc5; }
 QComboBox::drop-down { border:none; width:18px; }
 QComboBox QAbstractItemView { background:#ffffff; border:1px solid #d7e1db;
