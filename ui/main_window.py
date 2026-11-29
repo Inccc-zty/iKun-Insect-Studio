@@ -659,7 +659,7 @@ class _ThinHandle(QSplitterHandle):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         dark = bool(getattr(self.window(), "_dark", True))
-        col = QColor("#e8f1f3") if dark else QColor("#1b2f3a")
+        col = QColor("#6fbd8f") if dark else QColor("#2f8f74")
         p.setPen(Qt.NoPen)
         p.setBrush(col)
         # 注意：orientation() 是 splitter 的方向，不是手柄的视觉方向
@@ -851,7 +851,7 @@ class Preview(QWidget):
         self.update()
 
     def set_theme(self, dark):
-        self._bg = QColor("#141a17" if dark else "#eef3f0")
+        self._bg = QColor("#142430" if dark else "#eef3f0")
         self._fg = QColor("#8ea3ae" if dark else "#4f5b56")
         self._bd = QColor("#2a3b49" if dark else "#dfe7e2")
         self.update()
@@ -1443,12 +1443,12 @@ class MainWindow(QMainWindow):
         # 预览区（开关 + 图例 + 预览 + 数字）与拼版区之间可拖动
         top_box = _Card()
         tlay = QVBoxLayout(top_box)
-        tlay.setContentsMargins(10, 8, 10, 10)
+        tlay.setContentsMargins(8, 8, 8, 8)
         tlay.setSpacing(7)
         tlay.setSizeConstraint(QVBoxLayout.SetMinimumSize)
         sheet_box = _Card()
         slay = QVBoxLayout(sheet_box)
-        slay.setContentsMargins(10, 8, 10, 10)
+        slay.setContentsMargins(8, 8, 8, 8)
         slay.setSpacing(4)
         slay.setSizeConstraint(QVBoxLayout.SetMinimumSize)
 
@@ -2224,7 +2224,7 @@ class MainWindow(QMainWindow):
         for c in (getattr(self, "_card_top", None), getattr(self, "_card_sheet", None)):
             if c is not None:
                 c.set_colors("#16232e" if name == "dark" else "#ffffff",
-                             "#2a3b49" if name == "dark" else "#e2ebe4", 14)
+                             "#2a3b49" if name == "dark" else "#e2ebe4", 12)
         qss = THEMES[name] + COMBO_QSS[name]
         up = asset_path("spin_up_dark.png" if name == "dark" else "spin_up.png")
         dn = asset_path("spin_down_dark.png" if name == "dark" else "spin_down.png")
@@ -3581,7 +3581,7 @@ QLabel#stat { color:#a3afaa; font-size:12px; }
 QLabel#curName { color:#dde5e0; font-size:12px; font-weight:600; }
 
 QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
-QFrame#card { background:#16232e; border:1px solid #2a3b49; border-radius:10px; }
+QFrame#card { background:#16232e; border:1px solid #2a3b49; border-radius:20px; }
 QLabel#preview { background:#0b0f0d; border:1px solid #2a3b49; border-radius:8px;
     color:#8ea3ae; font-size:13px; }
 
@@ -3688,7 +3688,7 @@ QLabel#curName { color:#1b2f3a; font-size:12px; font-weight:600; }
 
 QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
 QWidget#subcard { background:#fbfdfc; border:1px solid #cfdcd4; border-radius:10px; }
-QFrame#card { background:#ffffff; border:1px solid #e2ebe4; border-radius:10px; }
+QFrame#card { background:#ffffff; border:1px solid #e2ebe4; border-radius:20px; }
 QLabel#preview { background:#eef3f0; border:1px solid #e2ebe4; border-radius:8px;
     color:#4f5b56; font-size:13px; }
 

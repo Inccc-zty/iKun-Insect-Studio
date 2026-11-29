@@ -1,5 +1,7 @@
 # iKun Insect Studio · 昆虫自动化后期
 
+> **iKun** = Improve · Keep · Unmistakably · Natural
+
 **[下载](https://github.com/Inccc-zty/iKun-Insect-Studio/releases)** — Windows 三个分卷 / **macOS arm64** 整包（GitHub 优先） · **[网盘备用](https://pan.baidu.com/netdisk/share?surl=NsJTkXQSqn07QVQm8iS_qQ)**（提取码 8848） ·
 **[使用说明](docs/manual.md)** · **[技术报告](docs/report.md)** · [English](README.md)
 

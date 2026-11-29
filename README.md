@@ -1,5 +1,7 @@
 # iKun Insect Studio
 
+> **iKun** = Improve · Keep · Unmistakably · Natural
+
 **[Download](https://github.com/Inccc-zty/iKun-Insect-Studio/releases)** — Windows (3 parts) and **macOS arm64** (GitHub first) · **[Netdisk mirror](https://pan.baidu.com/netdisk/share?surl=NsJTkXQSqn07QVQm8iS_qQ)** (code 8848) ·
 **[Manual](docs/manual.en.md)** · **[Technical report](docs/report.en.md)** · [中文](README.zh-CN.md)
 
