@@ -3705,7 +3705,7 @@ QLabel#curName { color:#1b2f3a; font-size:12px; font-weight:600; }
 QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
 QWidget#subcard { background:#fbfdfc; border:1px solid #cfdcd4; border-radius:10px; }
 QFrame#card { background:#ffffff; border:1px solid #e2ebe4; border-radius:20px; }
-QLabel#preview { background:#eef3f0; border:1px solid #e2ebe4; border-radius:8px;
+QLabel#preview { background:transparent; border:none;
     color:#4f5b56; font-size:13px; }
 
 QTabWidget::pane { border:none; background:transparent; }
