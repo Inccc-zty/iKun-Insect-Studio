@@ -602,12 +602,39 @@ class QueueDelegate(QStyledItemDelegate):
             else ("#c98a2a" if not selected else "#f0c987")
 
 
+class _Card(QFrame):
+    """自绘圆角卡片：QSS 的 border-radius 在子控件上会露直角，这里直接画。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._bg = "#ffffff"
+        self._bd = "#e2ebe4"
+        self._radius = 14
+        self.setAttribute(Qt.WA_StyledBackground, False)
+
+    def set_colors(self, bg, bd, radius=14):
+        self._bg, self._bd, self._radius = bg, bd, radius
+        self.update()
+
+    def paintEvent(self, e):
+        from PySide6.QtGui import QPainter, QPainterPath, QPen, QColor
+        from PySide6.QtCore import QRectF
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        path = QPainterPath()
+        path.addRoundedRect(r, self._radius, self._radius)
+        p.fillPath(path, QColor(self._bg))
+        p.setPen(QPen(QColor(self._bd), 1))
+        p.drawPath(path)
+        p.end()
+
+
 class _ThinHandle(QSplitterHandle):
-    """分隔手柄：平时看不见，鼠标移上来才画一小段绿线。"""
+    """分隔手柄：平时全透明；按住时整条变深色，两端圆角。"""
 
     def __init__(self, orientation, parent):
         super().__init__(orientation, parent)
-        self._hot = False
         self._pressed = False
         self.setMouseTracking(True)
 
@@ -621,15 +648,6 @@ class _ThinHandle(QSplitterHandle):
         self.update()
         super().mouseReleaseEvent(e)
 
-    def enterEvent(self, e):
-        self._hot = True
-        super().enterEvent(e)
-
-    def leaveEvent(self, e):
-        self._hot = False
-        self.update()
-        super().leaveEvent(e)
-
     def paintEvent(self, e):
         if not self._pressed:
             return
@@ -638,14 +656,16 @@ class _ThinHandle(QSplitterHandle):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         dark = bool(getattr(self.window(), "_dark", True))
-        col = QColor(63, 143, 107, 200) if dark else QColor(47, 125, 93, 200)
+        col = QColor("#e8f1f3") if dark else QColor("#1b2f3a")
         p.setPen(Qt.NoPen)
         p.setBrush(col)
         if self.orientation() == Qt.Vertical:
-            r = QRectF((self.width() - 2) / 2, 10, 2, max(20, self.height() - 20))
+            h = max(24, self.height() - 24)
+            r = QRectF((self.width() - 3) / 2, (self.height() - h) / 2, 3, h)
         else:
-            r = QRectF(10, (self.height() - 2) / 2, max(20, self.width() - 20), 2)
-        p.drawRoundedRect(r, 1, 1)
+            w = max(24, self.width() - 24)
+            r = QRectF((self.width() - w) / 2, (self.height() - 3) / 2, w, 3)
+        p.drawRoundedRect(r, 1.5, 1.5)
         p.end()
 
 
@@ -714,9 +734,9 @@ class ArrowCombo(QComboBox):
         p.setRenderHint(QPainter.Antialiasing, True)
         w, h = self.width(), self.height()
         cx, cy = w - 15, h / 2.0
-        col = QColor("#2f7d5d" if self.isEnabled() else "#a8b3ad")
+        col = QColor("#2e4e77" if self.isEnabled() else "#a8b3ad")
         if getattr(self, "_dark", False):
-            col = QColor("#7cc4a4" if self.isEnabled() else "#7d8a84")
+            col = QColor("#9ad6b6" if self.isEnabled() else "#7d8a84")
         p.setPen(Qt.NoPen)
         p.setBrush(col)
         p.drawPolygon(QPolygonF([QPointF(cx - 5, cy - 2.6), QPointF(cx + 5, cy - 2.6),
@@ -816,7 +836,7 @@ class Preview(QWidget):
         self._drag = None
         self._active = None
         self._dirty = False
-        self.setMinimumSize(720, 480)
+        self.setMinimumSize(560, 420)
         self.setObjectName("preview")
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -1209,6 +1229,7 @@ class MainWindow(QMainWindow):
         h = QHBoxLayout(bar)
         h.setContentsMargins(14, 8, 14, 8)
         h.setSpacing(10)
+        h.setSizeConstraint(QHBoxLayout.SetNoConstraint)
 
         logo = QLabel()
         pm = QPixmap(asset_path("logo.png"))
@@ -1254,12 +1275,12 @@ class MainWindow(QMainWindow):
 
         def group(label, widget):
             box = QHBoxLayout()
-            box.setSpacing(6)
+            box.setSpacing(4)
             box.setContentsMargins(0, 0, 0, 0)
             lb = QLabel(label)
             lb.setObjectName("fieldLabel")
-            lb.setFixedWidth(52)
-            lb.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+            lb.setFixedWidth(44)
+            lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             box.addWidget(lb)
             box.addWidget(widget)
             box._label = lb
@@ -1267,9 +1288,15 @@ class MainWindow(QMainWindow):
 
         # 参数区用网格：一行放不下就折到第二行，窄窗口也不会把控件切掉
         self._pg = pg = QGridLayout()
-        pg.setHorizontalSpacing(30)
+        pg.setHorizontalSpacing(18)
         pg.setVerticalSpacing(10)
-        h.addLayout(pg)
+        pg.setSizeConstraint(QGridLayout.SetNoConstraint)   # 让窗口能缩，缩到阈值就自动折行
+        self._pgw = QWidget()
+        self._pgw.setLayout(pg)
+        self._pgw.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        self._pgw.setMinimumWidth(0)
+        h.addSpacing(14)
+        h.addWidget(self._pgw, 1)
 
         self.cb_mode = ArrowCombo()
         self.cb_mode.addItems(self._t("modes"))
@@ -1306,16 +1333,19 @@ class MainWindow(QMainWindow):
         self.sp_evb.setValue(float(self.cfg.get("ev_bias") or 0.0))
         self.sp_evb.setToolTip(self._t("ev_bias_tip"))
         self.sp_evb.valueChanged.connect(self._evb_changed)
-        self.sp_evb.setFixedWidth(132)
+        self.sp_evb.setFixedWidth(120)
         g4 = group(self._t("ev_bias"), self.sp_evb)
         pg.addLayout(g4, 1, 0)
 
 
-        self.cb_mode.setFixedWidth(132)
-        self.cb_seg.setMinimumWidth(100)
-        self.cb_ratio.setMinimumWidth(104)
+        self.cb_mode.setFixedWidth(120)
+        self.cb_seg.setFixedWidth(120)
+        self.cb_ratio.setFixedWidth(120)
         self._top_groups = [(g1, "mode"), (g2, "precision"), (g_r, "ratio"),
                             (g4, "ev_bias")]
+        self._pgroups = [g1, g2, g_r, g4]
+        self._pg_narrow = None
+        self._reflow_params()
 
         h.addStretch(1)
         self.b_lang = _mini(QPushButton(self._t("lang")), 12)
@@ -1393,8 +1423,9 @@ class MainWindow(QMainWindow):
         # 上下方向键只改 currentRow，不发 itemClicked —— 这里补上
         self.list.currentRowChanged.connect(self._on_row_changed)
         lv.addWidget(self.list, 1)
-        self.split_main = QSplitter(Qt.Horizontal)
+        self.split_main = _ThinSplitter(Qt.Horizontal)
         self.split_main.setChildrenCollapsible(False)
+        self.split_main.setHandleWidth(6)
         self.split_main.addWidget(left)
 
         # ---------- 右：预览 + 当前数字 + 缩略图墙
@@ -1405,16 +1436,12 @@ class MainWindow(QMainWindow):
         rv.setSpacing(7)
 
         # 预览区（开关 + 图例 + 预览 + 数字）与拼版区之间可拖动
-        top_box = QWidget()
-        top_box.setObjectName("subcard")
-        top_box.setAttribute(Qt.WA_StyledBackground, True)
+        top_box = _Card()
         tlay = QVBoxLayout(top_box)
         tlay.setContentsMargins(10, 8, 10, 10)
         tlay.setSpacing(7)
         tlay.setSizeConstraint(QVBoxLayout.SetMinimumSize)
-        sheet_box = QWidget()
-        sheet_box.setObjectName("subcard")
-        sheet_box.setAttribute(Qt.WA_StyledBackground, True)
+        sheet_box = _Card()
         slay = QVBoxLayout(sheet_box)
         slay.setContentsMargins(10, 8, 10, 10)
         slay.setSpacing(4)
@@ -1577,9 +1604,10 @@ class MainWindow(QMainWindow):
         slay.addWidget(self.grid)
         self.split_right = _ThinSplitter(Qt.Vertical)
         self.split_right.setChildrenCollapsible(False)
+        self._card_top, self._card_sheet = top_box, sheet_box
         self.split_right.addWidget(top_box)
         self.split_right.addWidget(sheet_box)
-        self.split_right.setHandleWidth(12)
+        self.split_right.setHandleWidth(8)
         self.split_right.setStretchFactor(0, 1)
         self.split_right.setStretchFactor(1, 1)
         top_box.setMinimumHeight(240)
@@ -1926,6 +1954,28 @@ class MainWindow(QMainWindow):
         _u.launch_apply(bat)
         QApplication.instance().quit()
 
+    def _reflow_params(self):
+        """宽的时候四项一行；窗口窄了才折成两行。"""
+        narrow = self.width() < 1420
+        if narrow == self._pg_narrow:
+            return
+        self._pg_narrow = narrow
+        while self._pg.count():
+            self._pg.takeAt(0)
+        g1, g2, gr, g4 = self._pgroups
+        if narrow:
+            self._pg.addLayout(g1, 0, 0)
+            self._pg.addLayout(g2, 0, 1)
+            self._pg.addLayout(gr, 0, 2)
+            self._pg.addLayout(g4, 1, 0)
+        else:
+            for col, g in enumerate(self._pgroups):
+                self._pg.addLayout(g, 0, col)
+        self._pg.invalidate()
+        if getattr(self, "_pgw", None) is not None:
+            self._pgw.updateGeometry()
+        self._pg.activate()
+
     def _refresh_device_label(self):
         """显示实际用的设备——用户不用选，但要能看见。"""
         try:
@@ -2165,6 +2215,10 @@ class MainWindow(QMainWindow):
     def _apply_theme(self, name):
         name = name if name in THEMES else "light"
         self._theme = name
+        for c in (getattr(self, "_card_top", None), getattr(self, "_card_sheet", None)):
+            if c is not None:
+                c.set_colors("#16232e" if name == "dark" else "#ffffff",
+                             "#2a3b49" if name == "dark" else "#e2ebe4", 14)
         qss = THEMES[name] + COMBO_QSS[name]
         up = asset_path("spin_up_dark.png" if name == "dark" else "spin_up.png")
         dn = asset_path("spin_down_dark.png" if name == "dark" else "spin_down.png")
@@ -3324,6 +3378,8 @@ class MainWindow(QMainWindow):
         self.pbar.setMaximum(max(total, 1))
         self.pbar.setValue(finished)
         self.pbar.setVisible(finished > 0 or getattr(self.engine, "running", False))
+        if hasattr(self, "b_pause"):
+            self.b_pause.setEnabled(bool(st.get("running")))
         txt = self._t("done", d=finished, t=total)
         if failed:
             txt += self._t("fail", n=failed)
@@ -3445,6 +3501,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        if getattr(self, "_pgroups", None):
+            QTimer.singleShot(0, self._reflow_params)   # 等布局定下来再判宽度
         if getattr(self, "train_page", None) is not None:
             self._fit_train_page()
 
