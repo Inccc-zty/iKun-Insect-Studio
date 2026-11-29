@@ -611,6 +611,9 @@ class _Card(QFrame):
         self._bd = "#e2ebe4"
         self._radius = 14
         self.setAttribute(Qt.WA_StyledBackground, False)
+        self.setAttribute(Qt.WA_NoSystemBackground, True)
+        self.setAutoFillBackground(False)
+        self.setFrameShape(QFrame.NoFrame)
 
     def set_colors(self, bg, bd, radius=14):
         self._bg, self._bd, self._radius = bg, bd, radius
@@ -621,7 +624,7 @@ class _Card(QFrame):
         from PySide6.QtCore import QRectF
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        r = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
         path = QPainterPath()
         path.addRoundedRect(r, self._radius, self._radius)
         p.fillPath(path, QColor(self._bg))
@@ -659,10 +662,11 @@ class _ThinHandle(QSplitterHandle):
         col = QColor("#e8f1f3") if dark else QColor("#1b2f3a")
         p.setPen(Qt.NoPen)
         p.setBrush(col)
-        if self.orientation() == Qt.Vertical:
+        # 注意：orientation() 是 splitter 的方向，不是手柄的视觉方向
+        if self.orientation() == Qt.Horizontal:      # 左右分栏 → 竖着的线
             h = max(24, self.height() - 24)
             r = QRectF((self.width() - 3) / 2, (self.height() - h) / 2, 3, h)
-        else:
+        else:                                        # 上下分栏 → 横着的线
             w = max(24, self.width() - 24)
             r = QRectF((self.width() - w) / 2, (self.height() - 3) / 2, w, 3)
         p.drawRoundedRect(r, 1.5, 1.5)
@@ -905,11 +909,12 @@ class Preview(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
         # 圆角裁切：别让灰色画布从卡片的倒角里露出直角
         path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+        path.addRoundedRect(QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0), 12, 12)
         p.setClipPath(path)
         p.fillRect(self.rect(), self._bg)
         p.setPen(QPen(self._bd, 1))
         p.drawPath(path)
+        p.setClipping(False)
         if self._pm is None:
             p.setPen(self._fg)
             p.drawText(self.rect(), Qt.AlignCenter, self._text)
@@ -1279,7 +1284,7 @@ class MainWindow(QMainWindow):
             box.setContentsMargins(0, 0, 0, 0)
             lb = QLabel(label)
             lb.setObjectName("fieldLabel")
-            lb.setFixedWidth(44)
+            lb.setFixedWidth(58)
             lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             box.addWidget(lb)
             box.addWidget(widget)
@@ -1295,7 +1300,7 @@ class MainWindow(QMainWindow):
         self._pgw.setLayout(pg)
         self._pgw.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         self._pgw.setMinimumWidth(0)
-        h.addSpacing(14)
+        h.addSpacing(6)
         h.addWidget(self._pgw, 1)
 
         self.cb_mode = ArrowCombo()
@@ -1956,7 +1961,7 @@ class MainWindow(QMainWindow):
 
     def _reflow_params(self):
         """宽的时候四项一行；窗口窄了才折成两行。"""
-        narrow = self.width() < 1420
+        narrow = False        # 固定一行，不做折行
         if narrow == self._pg_narrow:
             return
         self._pg_narrow = narrow
@@ -2215,6 +2220,7 @@ class MainWindow(QMainWindow):
     def _apply_theme(self, name):
         name = name if name in THEMES else "light"
         self._theme = name
+        self._dark = (name == "dark")          # 子控件靠它决定画深色还是浅色
         for c in (getattr(self, "_card_top", None), getattr(self, "_card_sheet", None)):
             if c is not None:
                 c.set_colors("#16232e" if name == "dark" else "#ffffff",
