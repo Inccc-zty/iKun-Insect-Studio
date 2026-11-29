@@ -1182,7 +1182,13 @@ class MainWindow(QMainWindow):
         self._sheet_worker = None
         self._train_dirs = self._norm_train_dirs(self.cfg.get("train_dirs") or [])
 
-        self.setWindowTitle(self._t("title"))
+        _b = ""
+        try:
+            _p = sys.executable if getattr(sys, "frozen", False) else __file__
+            _b = " · " + time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(_p)))
+        except Exception:      # noqa: BLE001
+            pass
+        self.setWindowTitle(self._t("title") + _b)
         self.resize(1460, 920)
         self.setAcceptDrops(True)
         try:
@@ -2308,7 +2314,13 @@ class MainWindow(QMainWindow):
         self._apply_lang("en" if self._lang == "zh" else "zh")
 
     def _retranslate(self):
-        self.setWindowTitle(self._t("title"))
+        _b = ""
+        try:
+            _p = sys.executable if getattr(sys, "frozen", False) else __file__
+            _b = " · " + time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(_p)))
+        except Exception:      # noqa: BLE001
+            pass
+        self.setWindowTitle(self._t("title") + _b)
         self.logo_sub.setText(self._t("subtitle"))
         for lay, key in self._top_groups:
             lay._label.setText(self._t(key))
