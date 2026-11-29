@@ -106,5 +106,4 @@ Intel macOS 的二进制。
 
 **百度网盘**（提取码 **8848**，永久有效）：
 
-- Windows 整包：https://pan.baidu.com/s/1Y8DXyby6ZurjYscQKorsCw?pwd=8848
-- macOS 整包：https://pan.baidu.com/s/1orsQ9RngYvnAi8pLO7Qb_w?pwd=8848
+Windows / macOS / 补丁都在这个文件夹里：https://pan.baidu.com/netdisk/share?surl=NsJTkXQSqn07QVQm8iS_qQ

@@ -38,10 +38,9 @@
 
 Windows 10/11 + NVIDIA 显卡（4 GB 显存起；2 GB 可用 384 档）。
 
-**百度网盘**（提取码 **8848**）：
+**百度网盘**（提取码 **8848**，永久有效，一个文件夹里放 Windows / macOS / 补丁）：
+https://pan.baidu.com/netdisk/share?surl=NsJTkXQSqn07QVQm8iS_qQ
 
-- Windows 整包：https://pan.baidu.com/s/1Y8DXyby6ZurjYscQKorsCw?pwd=8848
-- macOS 整包：https://pan.baidu.com/s/1orsQ9RngYvnAi8pLO7Qb_w?pwd=8848
 
 ---
 ---
@@ -88,5 +87,5 @@ Windows 10/11 with an NVIDIA GPU (4 GB VRAM; 2 GB works at 384).
 
 **Baidu Netdisk** (code **8848**):
 
-- Windows bundle: https://pan.baidu.com/s/1Y8DXyby6ZurjYscQKorsCw?pwd=8848
-- macOS bundle: https://pan.baidu.com/s/1orsQ9RngYvnAi8pLO7Qb_w?pwd=8848
+- Windows bundle: https://pan.baidu.com/netdisk/share?surl=NsJTkXQSqn07QVQm8iS_qQ
+- macOS bundle: https://pan.baidu.com/netdisk/share?surl=NsJTkXQSqn07QVQm8iS_qQ
