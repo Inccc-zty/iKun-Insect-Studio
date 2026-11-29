@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "date": "2026-11-28",
-  "notes": "曝光补偿（全局 + 单张微调）、裁切比例改为等面积、固定比例不再切腿、训练去重、只读日志接口。",
-  "url": "https://github.com/Inccc-zty/iKun-Insect-Studio/releases/tag/v1.0.7"
+  "version": "1.0.8",
+  "date": "2026-11-29",
+  "notes": "应用内更新（下载补丁、校验、退出替换、失败回滚）；更新时个人数据与训练模型不动。",
+  "url": "https://github.com/Inccc-zty/iKun-Insect-Studio/releases/tag/v1.0.8"
 }

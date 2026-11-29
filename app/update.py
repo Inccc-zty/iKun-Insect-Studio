@@ -77,3 +77,48 @@ def download(url: str, dst: str, on_progress=None):
             if on_progress:
                 on_progress(done, total)
     return dst
+
+
+# ---------------------------------------------------------------- 增量补丁
+def find_patch(assets, current: str = VERSION):
+    """在 release 资产里找「patch_<当前版本>_to_<新版>.zip」。没有就返回 None。"""
+    want = f"patch_{current}_to_"
+    for a in assets or []:
+        n = a.get("name", "")
+        if n.startswith(want) and n.endswith(".zip"):
+            return a
+    return None
+
+
+def install_patch(zip_path: str, app_root: str):
+    """把补丁解到 <程序目录>/_update，返回要执行的 apply.bat 路径。
+
+    只解压，不动正在运行的文件；真正替换由 apply.bat 在程序退出后做。
+    """
+    import os
+    import zipfile
+
+    dst = os.path.join(app_root, "_update")
+    if os.path.isdir(dst):
+        import shutil
+        shutil.rmtree(dst, ignore_errors=True)
+    os.makedirs(dst, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as z:
+        names = z.namelist()
+        for must in ("manifest.json", "apply.bat", "apply_patch.py"):
+            if must not in names:
+                raise ValueError(f"补丁缺少 {must}，不是有效的更新包")
+        z.extractall(dst)
+    bat = os.path.join(dst, "apply.bat")
+    if not os.path.exists(bat):
+        raise ValueError("补丁里没有 apply.bat")
+    return bat
+
+
+def launch_apply(bat_path: str):
+    """在新控制台里跑 apply.bat，让它等主程序退出后替换文件。"""
+    import os
+    import subprocess
+    d = os.path.dirname(bat_path)
+    subprocess.Popen(["cmd", "/c", "start", "", "apply.bat"], cwd=d,
+                     creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))

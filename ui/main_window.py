@@ -155,6 +155,12 @@ TEXT = {
         "model_pick": "点这里选择要用的模型",
         "ver_now": "当前版本 {v}",
         "check_update": "检查更新",
+        "upd_patch": "下载并更新（{m} MB）",
+        "upd_dling": "正在下载… {p}%",
+        "upd_dled": "已下载并校验，点「立即更新」会关闭软件并替换文件。",
+        "upd_go": "立即更新",
+        "upd_patch_none": "这一版需要完整包，补丁不适用",
+        "upd_restore": "恢复上一版程序",
         "open_release": "打开下载页",
         "upd_checking": "正在检查…",
         "upd_fail": "检查失败（网络不通，或还没发布过版本）",
@@ -313,6 +319,12 @@ TEXT = {
         "model_pick": "Click to pick a model",
         "ver_now": "Version {v}",
         "check_update": "Check for updates",
+        "upd_patch": "Download and update ({m} MB)",
+        "upd_dling": "Downloading… {p}%",
+        "upd_dled": "Downloaded and verified. \"Update now\" closes the app and replaces files.",
+        "upd_go": "Update now",
+        "upd_patch_none": "This version needs the full package",
+        "upd_restore": "Restore previous program",
         "open_release": "Open download page",
         "upd_checking": "Checking…",
         "upd_fail": "Check failed (offline, or nothing published yet)",
@@ -619,6 +631,24 @@ class _UpdWorker(QThread):
             self.done.emit(update.check())
         except Exception as e:      # noqa: BLE001
             self.done.emit({"ok": False, "error": str(e)})
+
+
+class _DlWorker(QThread):
+    """后台下补丁，带进度。"""
+    tick = Signal(int, int)
+    done = Signal(str, str)      # (路径, 错误)
+
+    def __init__(self, url, dst, parent=None):
+        super().__init__(parent)
+        self.url, self.dst = url, dst
+
+    def run(self):
+        try:
+            from app import update
+            update.download(self.url, self.dst, lambda d, t: self.tick.emit(d, t))
+            self.done.emit(self.dst, "")
+        except Exception as e:      # noqa: BLE001
+            self.done.emit("", f"{type(e).__name__}: {e}")
 
 
 class DropList(QListWidget):
@@ -1682,10 +1712,15 @@ class MainWindow(QMainWindow):
         self.b_open_rel = _mini(QPushButton(self._t("open_release")))
         self.b_open_rel.setObjectName("ghost")
         self.b_open_rel.hide()
+        self.b_patch = _mini(QPushButton(self._t("upd_patch", m=0)), 12)
+        self.b_patch.setObjectName("primary")
+        self.b_patch.hide()
+        self.b_patch.clicked.connect(self._start_patch)
         self.l_upd = QLabel("")
         self.l_upd.setObjectName("hint")
         row.addWidget(self.l_ver)
         row.addWidget(self.b_update)
+        row.addWidget(self.b_patch)
         row.addWidget(self.b_open_rel)
         row.addWidget(self.l_upd, 1)
         v.addLayout(row)
@@ -1711,6 +1746,55 @@ class MainWindow(QMainWindow):
         self._upd_worker.done.connect(lambda d: self._on_update(d, silent))
         self._upd_worker.start()
 
+    def _start_patch(self):
+        a = getattr(self, "_patch_asset", None)
+        if not a:
+            self.status.showMessage(self._t("upd_patch_none"), 5000)
+            return
+        import os
+        from app import update as _u
+        dst = os.path.join(CACHE_DIR, "patch_dl.zip")
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        self.b_patch.setEnabled(False)
+        self._dl = _DlWorker(a["url"], dst, self)
+        self._dl.tick.connect(lambda d, t: self.l_upd.setText(
+            self._t("upd_dling", p=int(d * 100 / max(t, 1)))))
+        self._dl.done.connect(self._on_patch_downloaded)
+        self._dl.start()
+
+    def _on_patch_downloaded(self, path, err):
+        self.b_patch.setEnabled(True)
+        if err or not path:
+            self.l_upd.setText(self._t("upd_fail"))
+            self.status.showMessage(err or self._t("upd_fail"), 8000)
+            return
+        self._patch_zip = path
+        self.l_upd.setText(self._t("upd_dled"))
+        box = QMessageBox(self)
+        box.setWindowTitle(self._t("check_update"))
+        box.setText(self._t("upd_dled"))
+        go = box.addButton(self._t("upd_go"), QMessageBox.AcceptRole)
+        box.addButton(self._t("cancel"), QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is not go:
+            return
+        self._apply_patch_now()
+
+    def _apply_patch_now(self):
+        import os
+        from app import update as _u
+        from PySide6.QtWidgets import QApplication
+        root = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False)
+                                               else __file__))
+        try:
+            bat = _u.install_patch(self._patch_zip, root)
+        except Exception as e:      # noqa: BLE001
+            QMessageBox.warning(self, "", f"{type(e).__name__}: {e}")
+            return
+        self.status.showMessage(self._t("upd_dled"), 3000)
+        _u.launch_apply(bat)
+        QApplication.instance().quit()
+
     def _render_update(self):
         """按当前语言重画「检查更新」那一行（切语言时会调用）。"""
         d = getattr(self, "_upd_result", None)
@@ -1721,6 +1805,12 @@ class MainWindow(QMainWindow):
             self.l_upd.setText(self._t("upd_fail"))
         elif d.get("newer"):
             self.l_upd.setText(self._t("upd_new", v=d.get("latest", "")))
+            p = getattr(self, "_patch_asset", None)
+            if p:
+                self.b_patch.setText(self._t("upd_patch", m=max(1, p["size"] // 1048576)))
+                self.b_patch.show()
+            else:
+                self.b_patch.hide()
         else:
             self.l_upd.setText(self._t("upd_latest", v=d.get("latest", "")))
 
@@ -1734,6 +1824,11 @@ class MainWindow(QMainWindow):
                 self.status.showMessage(self._t("upd_fail"), 6000)
             return
         self.cfg.update(update_latest=d.get("latest", ""))
+        try:
+            from app import update as _u
+            self._patch_asset = _u.find_patch(d.get("assets") or [])
+        except Exception:      # noqa: BLE001
+            self._patch_asset = None
         if not d.get("newer"):
             self.l_upd.setText(self._t("upd_latest", v=d.get("latest", "")))
             if not silent:
