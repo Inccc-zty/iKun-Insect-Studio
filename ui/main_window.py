@@ -652,13 +652,16 @@ class _ThinHandle(QSplitterHandle):
         super().mouseReleaseEvent(e)
 
     def paintEvent(self, e):
-        if not self._pressed:
-            return
         from PySide6.QtGui import QPainter, QColor
         from PySide6.QtCore import QRectF
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         dark = bool(getattr(self.window(), "_dark", True))
+        # 先铺一层卡片色：缝和卡片同色，看起来就是“透明/不存在”
+        p.fillRect(self.rect(), QColor("#16232e" if dark else "#ffffff"))
+        if not self._pressed:
+            p.end()
+            return
         col = QColor("#6fbd8f") if dark else QColor("#2f8f74")
         p.setPen(Qt.NoPen)
         p.setBrush(col)
@@ -1866,7 +1869,14 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(w)
         row = QHBoxLayout()
         row.setSpacing(10)
-        self.l_ver = QLabel(self._t("ver_now", v=VERSION))
+        _bt = ""
+        try:
+            import time as _tm
+            _p = sys.executable if getattr(sys, "frozen", False) else __file__
+            _bt = _tm.strftime("%m-%d %H:%M", _tm.localtime(os.path.getmtime(_p)))
+        except Exception:      # noqa: BLE001
+            pass
+        self.l_ver = QLabel(self._t("ver_now", v=f"{VERSION}  ·  {_bt}" if _bt else VERSION))
         self.l_ver.setObjectName("fieldLabel")
         self.b_update = _mini(QPushButton(self._t("check_update")))
         self.b_update.setObjectName("ghost")
