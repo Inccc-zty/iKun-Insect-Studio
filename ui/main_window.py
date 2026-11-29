@@ -1293,14 +1293,14 @@ class MainWindow(QMainWindow):
 
         # 参数区用网格：一行放不下就折到第二行，窄窗口也不会把控件切掉
         self._pg = pg = QGridLayout()
-        pg.setHorizontalSpacing(18)
+        pg.setHorizontalSpacing(17)
         pg.setVerticalSpacing(10)
         pg.setSizeConstraint(QGridLayout.SetNoConstraint)   # 让窗口能缩，缩到阈值就自动折行
         self._pgw = QWidget()
         self._pgw.setLayout(pg)
         self._pgw.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         self._pgw.setMinimumWidth(0)
-        h.addSpacing(6)
+        h.addSpacing(2)
         h.addWidget(self._pgw, 1)
 
         self.cb_mode = ArrowCombo()
@@ -1434,10 +1434,11 @@ class MainWindow(QMainWindow):
         self.split_main.addWidget(left)
 
         # ---------- 右：预览 + 当前数字 + 缩略图墙
-        right = QFrame()
-        right.setObjectName("card")
+        right = QWidget()
+        right.setAttribute(Qt.WA_NoSystemBackground, True)
+        right.setAutoFillBackground(False)
         rv = QVBoxLayout(right)
-        rv.setContentsMargins(12, 10, 12, 10)
+        rv.setContentsMargins(0, 0, 0, 0)
         rv.setSpacing(7)
 
         # 预览区（开关 + 图例 + 预览 + 数字）与拼版区之间可拖动
@@ -1564,6 +1565,7 @@ class MainWindow(QMainWindow):
         strip.setSpacing(14)
         self.l_cur = QLabel(self._t("no_sel"))
         self.l_cur.setObjectName("curName")
+        self.l_cur.setMinimumHeight(22)
         self.l_metrics = QLabel("")
         self.l_metrics.setObjectName("hint")
         self.l_state = QLabel("")
@@ -2221,10 +2223,15 @@ class MainWindow(QMainWindow):
         name = name if name in THEMES else "light"
         self._theme = name
         self._dark = (name == "dark")          # 子控件靠它决定画深色还是浅色
+        card_bg = "#16232e" if name == "dark" else "#ffffff"
+        card_bd = "#2a3b49" if name == "dark" else "#e2ebe4"
         for c in (getattr(self, "_card_top", None), getattr(self, "_card_sheet", None)):
             if c is not None:
-                c.set_colors("#16232e" if name == "dark" else "#ffffff",
-                             "#2a3b49" if name == "dark" else "#e2ebe4", 12)
+                c.set_colors(card_bg, card_bd, 12)
+        for sp in (getattr(self, "split_right", None),):
+            if sp is not None:
+                sp.setStyleSheet("QSplitter { background:transparent; }"
+                                 "QSplitter::handle { background:transparent; }")
         qss = THEMES[name] + COMBO_QSS[name]
         up = asset_path("spin_up_dark.png" if name == "dark" else "spin_up.png")
         dn = asset_path("spin_down_dark.png" if name == "dark" else "spin_down.png")
