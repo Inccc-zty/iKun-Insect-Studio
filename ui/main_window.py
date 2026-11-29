@@ -416,8 +416,8 @@ def pil_to_pixmap(im):
 
 def _mini(btn, pad=11):
     """小按钮的唯一做法：竖向 padding 归零 + 只给最小高度，文字永不被裁。"""
-    btn.setStyleSheet(f"padding:0 {pad}px;")
-    btn.setMinimumHeight(28)
+    btn.setStyleSheet(f"padding:2px {pad}px;")
+    btn.setMinimumHeight(32)
     return btn
 
 
@@ -594,6 +594,17 @@ class QueueDelegate(QStyledItemDelegate):
         st = self.win._t("st_edit") if r.get("manual_crop") else self.win._t("st_ok")
         return " · ".join(bits), st, self.ok_color if not r.get("manual_crop") \
             else ("#c98a2a" if not selected else "#f0c987")
+
+
+class _EvSpin(QDoubleSpinBox):
+    """曝光补偿框：点上下箭头后不要选中整段文字（那样特别难看）。"""
+
+    def stepBy(self, steps):
+        super().stepBy(steps)
+        le = self.lineEdit()
+        if le is not None:
+            le.deselect()
+            le.setCursorPosition(len(le.text()))
 
 
 class ArrowCombo(QComboBox):
@@ -1149,7 +1160,7 @@ class MainWindow(QMainWindow):
         pg.setVerticalSpacing(6)
         h.addLayout(pg)
 
-        self.cb_mode = QComboBox()
+        self.cb_mode = ArrowCombo()
         self.cb_mode.addItems(self._t("modes"))
         self.cb_mode.setCurrentIndex(["both", "crop", "exposure"].index(
             self.cfg.get("mode") if self.cfg.get("mode") in ("both", "crop", "exposure") else "both"))
@@ -1157,7 +1168,7 @@ class MainWindow(QMainWindow):
         g1 = group(self._t("mode"), self.cb_mode)
         pg.addLayout(g1, 0, 0)
 
-        self.cb_seg = QComboBox()
+        self.cb_seg = ArrowCombo()
         self.cb_seg.addItems(self._t("segs"))
         _seg = int(self.cfg.get("seg_size") or 768)
         self.cb_seg.setCurrentIndex({768: 0, 512: 1, 384: 2}.get(_seg, 0))
@@ -1175,7 +1186,7 @@ class MainWindow(QMainWindow):
         g_r = group(self._t("ratio"), self.cb_ratio)
         pg.addLayout(g_r, 0, 2)
 
-        self.sp_evb = QDoubleSpinBox()
+        self.sp_evb = _EvSpin()
         self.sp_evb.setRange(-2.0, 2.0)
         self.sp_evb.setSingleStep(1 / 3)      # 跟 Lightroom 一样按 1/3 档
         self.sp_evb.setDecimals(1)
@@ -1187,7 +1198,7 @@ class MainWindow(QMainWindow):
         g4 = group(self._t("ev_bias"), self.sp_evb)
         pg.addLayout(g4, 1, 0)
 
-        self.cb_dev = QComboBox()
+        self.cb_dev = ArrowCombo()
         self.cb_dev.addItems(["CUDA", "CPU"])
         self.cb_dev.setCurrentIndex(0 if self.cfg.get("device") == "cuda" else 1)
         self.cb_dev.currentIndexChanged.connect(self._cfg_changed)
@@ -1341,7 +1352,7 @@ class MainWindow(QMainWindow):
         self.l_xmp = QLabel(self._t("xmp"))
         self.l_xmp.setObjectName("fieldLabel")
         ph.addWidget(self.l_xmp)
-        self.cb_policy = QComboBox()
+        self.cb_policy = ArrowCombo()
         self.cb_policy.addItems(self._t("policies"))
         self.cb_policy.setCurrentIndex(
             {"protect": 0, "skip_all": 1, "force": 2}.get(self.engine.policy(), 0))
@@ -1365,7 +1376,7 @@ class MainWindow(QMainWindow):
         self.l_ev1 = QLabel(self._t("ev_single"))
         self.l_ev1.setObjectName("fieldLabel")
         eb.addWidget(self.l_ev1)
-        self.sp_ev1 = QDoubleSpinBox()
+        self.sp_ev1 = _EvSpin()
         self.sp_ev1.setRange(-5.0, 5.0)
         self.sp_ev1.setSingleStep(1 / 3)
         self.sp_ev1.setDecimals(1)
@@ -1457,8 +1468,11 @@ class MainWindow(QMainWindow):
         self.split_right.setChildrenCollapsible(False)
         self.split_right.addWidget(top_box)
         self.split_right.addWidget(sheet_box)
+        self.split_right.setHandleWidth(9)
         self.split_right.setStretchFactor(0, 1)
-        self.split_right.setStretchFactor(1, 0)
+        self.split_right.setStretchFactor(1, 1)
+        top_box.setMinimumHeight(240)
+        sheet_box.setMinimumHeight(150)
         rv.addWidget(self.split_right, 1)
         self.split_main.addWidget(right)
         self.split_main.setStretchFactor(0, 5)
@@ -1563,8 +1577,9 @@ class MainWindow(QMainWindow):
         self.l_train_src.setObjectName("hint")
         hsrc.addWidget(self.l_train_src)
         self.cb_train_src = ArrowCombo()
-        self.cb_train_src.addItems([self._t("train_src_xmp"), self._t("train_src_crop")])
-        _idx = {"xmp": 0, "crop_only": 1}.get(self.cfg.get("train_src") or "crop_only", 1)
+        # 成品 JPG 放第一项并默认——大多数人手上只有修好的成片
+        self.cb_train_src.addItems([self._t("train_src_crop"), self._t("train_src_xmp")])
+        _idx = {"crop_only": 0, "xmp": 1}.get(self.cfg.get("train_src") or "crop_only", 0)
         self.cb_train_src.setCurrentIndex(_idx)
         self.cb_train_src.setMinimumWidth(186)
         self.cb_train_src.currentIndexChanged.connect(self._train_src_changed)
@@ -1947,7 +1962,7 @@ class MainWindow(QMainWindow):
                 f'<td style="color:{ct}">{b}</td>'
                 f'<td style="color:{ct}; font-size:12px">{c}</td></tr>' for a, b, c in steps)
             pipe = (f'<h4 style="color:{ch}">整条链路，说人话</h4>'
-                    f'<p style="color:{ct}">一张照片 = <b>一次</b>分割 + <b>一次</b>找头。'
+                    f'<p style="color:{ct}">一张照片 = 一次分割 + 一次找头。'
                     f'后面全是拿这几个数做算术，所以三个模块不可能互相打架。</p>'
                     f'<table cellpadding="5">{pl}</table>'
                     f'<p style="color:{ct}; font-size:12px">边界：虫宽不到画面 8% 时掩膜会糊、'
@@ -2790,7 +2805,7 @@ class MainWindow(QMainWindow):
                                     for e in self._train_dirs])
 
     def _train_src(self):
-        return ("xmp", "crop_only")[1 if self.cb_train_src.currentIndex() == 1 else 0]
+        return ("crop_only", "xmp")[1 if self.cb_train_src.currentIndex() == 1 else 0]
 
     def _train_src_changed(self):
         self.cfg.update(train_src=self._train_src())
@@ -3127,7 +3142,7 @@ class MainWindow(QMainWindow):
         try:
             now_empty = self.grid.count() == 0
             if (not getattr(self, "_sheet_user_dragged", False)
-                    and now_empty != getattr(self, "_sheet_empty", None)):
+                    and getattr(self, "_sheet_empty", None) is None):
                 tot = sum(self.split_right.sizes()) or 700
                 self.split_right.setSizes([max(200, tot - 56), 56] if now_empty
                                           else [max(260, tot - 230), 230])
@@ -3347,11 +3362,11 @@ THEMES["dark"] = """
 QWidget#root, QMainWindow { background:#0f1412; }
 QWidget#trainpage { background:#0f1412; }
 QSplitter { background:transparent; }
-QSplitter::handle { background:transparent; }
-QSplitter::handle:horizontal { width:6px; }
-QSplitter::handle:vertical { height:6px; }
-QSplitter::handle:hover { background:rgba(63,143,107,80); border-radius:3px; }
-QSplitter::handle:pressed { background:rgba(63,143,107,140); border-radius:3px; }
+QSplitter::handle { background:#2b3231; }
+QSplitter::handle:horizontal { width:8px; }
+QSplitter::handle:vertical { height:9px; }
+QSplitter::handle:hover { background:rgba(63,143,107,90); border-radius:4px; }
+QSplitter::handle:pressed { background:rgba(63,143,107,150); border-radius:4px; }
 QStatusBar { background:#0f1412; color:#8b9793; border:none; }
 QStatusBar::item { border:none; }
 
@@ -3388,6 +3403,11 @@ QPushButton:disabled { color:#5c6663; border-color:#242b28; }
 
 QComboBox { background:#191f1d; border:1px solid #2b3231; padding:6px 8px;
     border-radius:7px; color:#cdd8d2; min-width:86px; }
+QDoubleSpinBox { background:#191f1d; border:1px solid #2b3231; padding:6px 8px;
+    border-radius:7px; color:#cdd8d2; min-width:96px; }
+QDoubleSpinBox:hover { border-color:#3d4542; }
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:16px; border:none;
+    background:transparent; }
 QComboBox:hover { border-color:#3d4542; }
 QComboBox::drop-down { border:none; width:18px; }
 QComboBox QAbstractItemView { background:#191f1d; border:1px solid #2b3231;
@@ -3441,11 +3461,11 @@ QStatusBar::item { border:none; }
 
 THEMES["light"] = """
 QSplitter { background:transparent; }
-QSplitter::handle { background:transparent; }
-QSplitter::handle:horizontal { width:6px; }
-QSplitter::handle:vertical { height:6px; }
-QSplitter::handle:hover { background:rgba(63,143,107,46); border-radius:3px; }
-QSplitter::handle:pressed { background:rgba(63,143,107,110); border-radius:3px; }
+QSplitter::handle { background:#dde5e0; }
+QSplitter::handle:horizontal { width:8px; }
+QSplitter::handle:vertical { height:9px; }
+QSplitter::handle:hover { background:rgba(63,143,107,70); border-radius:4px; }
+QSplitter::handle:pressed { background:rgba(63,143,107,120); border-radius:4px; }
 QStatusBar { background:#f7faf8; color:#4f5b56; border:none; }
 QStatusBar::item { border:none; }
 * { outline: none; }
@@ -3485,6 +3505,11 @@ QPushButton:disabled { color:#a9b5b0; border-color:#e6eeea; }
 
 QComboBox { background:#ffffff; border:1px solid #d7e1db; padding:6px 8px;
     border-radius:7px; color:#26322d; min-width:86px; }
+QDoubleSpinBox { background:#ffffff; border:1px solid #d7e1db; padding:6px 8px;
+    border-radius:7px; color:#26322d; min-width:96px; }
+QDoubleSpinBox:hover { border-color:#bccfc5; }
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:16px; border:none;
+    background:transparent; }
 QComboBox:hover { border-color:#bccfc5; }
 QComboBox::drop-down { border:none; width:18px; }
 QComboBox QAbstractItemView { background:#ffffff; border:1px solid #d7e1db;
