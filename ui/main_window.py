@@ -831,9 +831,9 @@ class Preview(QWidget):
         super().__init__()
         self._pm = None
         self._text = text
-        self._bg = QColor("#eef3f0")
+        self._bg = QColor(0, 0, 0, 0)
         self._fg = QColor("#4f5b56")
-        self._bd = QColor("#dfe7e2")
+        self._bd = QColor("#e6efe9")
         self._rect = QRect()
         self.boxes = None
         self._hover = None
@@ -851,9 +851,9 @@ class Preview(QWidget):
         self.update()
 
     def set_theme(self, dark):
-        self._bg = QColor("#142430" if dark else "#eef3f0")
+        self._bg = QColor(0, 0, 0, 0)
         self._fg = QColor("#8ea3ae" if dark else "#4f5b56")
-        self._bd = QColor("#2a3b49" if dark else "#dfe7e2")
+        self._bd = QColor("#233542" if dark else "#e6efe9")
         self.update()
 
     def set_pixmap(self, pm):
