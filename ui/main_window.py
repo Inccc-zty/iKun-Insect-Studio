@@ -452,15 +452,15 @@ class QueueDelegate(QStyledItemDelegate):
         dark = name == "dark"
         self.dark = dark
         self.name_color = "#c6d1cb" if dark else "#26322d"
-        self.meta_color = "#8ba396" if dark else "#5f6b66"
-        self.res_color = "#22c55e" if dark else "#2f7d5c"
+        self.meta_color = "#8ea3ae" if dark else "#5f6b66"
+        self.res_color = "#9ad6b6" if dark else "#2f7d5c"
         self.sel_name = "#eaf4ee" if dark else "#0f231b"
         self.sel_meta = "#cfe3d8" if dark else "#22503c"
         self.sel_bg = "#26453a" if dark else "#cfe6da"
         self.ok_color = "#4f9d78" if dark else "#2f7d5c"
         self.err_color = "#d9737a" if dark else "#b3454f"
         self.skip_color = "#8a948f" if dark else "#6f7c77"
-        self.run_color = "#22c55e" if dark else "#23795a"
+        self.run_color = "#9ad6b6" if dark else "#23795a"
         self.mute_color = "#5a6663" if dark else "#98a49f"
 
     def sizeHint(self, option, index):
@@ -648,8 +648,45 @@ class _ThinSplitter(QSplitter):
         return _ThinHandle(self.orientation(), self)
 
 
+class _SpinArrows(QWidget):
+    """矢量画的上下三角，盖在 spinbox 的按钮区上，鼠标穿透。"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WA_NoSystemBackground, True)
+
+    def paintEvent(self, e):
+        from PySide6.QtGui import QPainter, QPolygonF, QColor
+        from PySide6.QtCore import QPointF
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        dark = bool(getattr(self.window(), "_dark", True))
+        col = QColor("#9ad6b6" if dark else "#2e4e77")
+        w, h = self.width(), self.height()
+        half = h / 2.0
+        p.setPen(Qt.NoPen)
+        p.setBrush(col)
+        for cy, sgn in ((half / 2, -1), (half * 1.5, 1)):
+            cx = w / 2
+            p.drawPolygon(QPolygonF([
+                QPointF(cx - 4, cy - 2.2 * sgn), QPointF(cx + 4, cy - 2.2 * sgn),
+                QPointF(cx, cy + 3.4 * sgn)]))
+        p.end()
+
+
 class _EvSpin(QDoubleSpinBox):
-    """曝光补偿框：点上下箭头后不要选中整段文字。"""
+    """曝光补偿框：矢量箭头 + 点完不要留输入光标。"""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._arrows = _SpinArrows(self)
+        self._arrows.setGeometry(self.width() - 17, 1, 16, self.height() - 2)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._arrows.setGeometry(self.width() - 17, 1, 16, self.height() - 2)
+        self._arrows.raise_()
 
     def stepBy(self, steps):
         super().stepBy(steps)
@@ -657,6 +694,7 @@ class _EvSpin(QDoubleSpinBox):
         if le is not None:
             le.deselect()
             le.setCursorPosition(len(le.text()))
+        self.clearFocus()
 
 
 class ArrowCombo(QComboBox):
@@ -730,7 +768,7 @@ class DropList(QListWidget):
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
             e.acceptProposedAction()
-            self.viewport().setStyleSheet("border:1px dashed #16a34a;")
+            self.viewport().setStyleSheet("border:1px dashed #47a49d;")
 
     def dragLeaveEvent(self, e):
         self.viewport().setStyleSheet("")
@@ -784,8 +822,8 @@ class Preview(QWidget):
 
     def set_theme(self, dark):
         self._bg = QColor("#141a17" if dark else "#eef3f0")
-        self._fg = QColor("#8fa79a" if dark else "#4f5b56")
-        self._bd = QColor("#223129" if dark else "#dfe7e2")
+        self._fg = QColor("#8ea3ae" if dark else "#4f5b56")
+        self._bd = QColor("#2a3b49" if dark else "#dfe7e2")
         self.update()
 
     def set_pixmap(self, pm):
@@ -835,11 +873,17 @@ class Preview(QWidget):
 
     # ------------------------------------------------------------ 绘制
     def paintEvent(self, e):
+        from PySide6.QtGui import QPainterPath
+        from PySide6.QtCore import QRectF
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
+        # 圆角裁切：别让灰色画布从卡片的倒角里露出直角
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+        p.setClipPath(path)
         p.fillRect(self.rect(), self._bg)
         p.setPen(QPen(self._bd, 1))
-        p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        p.drawPath(path)
         if self._pm is None:
             p.setPen(self._fg)
             p.drawText(self.rect(), Qt.AlignCenter, self._text)
@@ -1169,7 +1213,7 @@ class MainWindow(QMainWindow):
         h.addWidget(logo)
 
         tv = QVBoxLayout()
-        tv.setSpacing(-5)
+        tv.setSpacing(-1)
         tv.setContentsMargins(0, 0, 0, 0)
         self.logo_title = QLabel("iKun <span style='color:#3f8f6b'>Insect Studio</span>")
         self.logo_title.setTextFormat(Qt.RichText)
@@ -1189,19 +1233,26 @@ class MainWindow(QMainWindow):
         lf.setWeight(QFont.Bold)
         lf.setLetterSpacing(QFont.AbsoluteSpacing, 0.4)
         self.logo_title.setFont(lf)
+        self.logo_title.setFixedHeight(28)
         self.logo_sub = QLabel(self._t("subtitle"))
+        self.logo_sub.setFixedHeight(15)
         self.logo_sub.setObjectName("subtitle")
         tv.addWidget(self.logo_title)
         tv.addWidget(self.logo_sub)
-        h.addLayout(tv)
+        tv.setAlignment(Qt.AlignTop)
+        tvw = QWidget()
+        tvw.setLayout(tv)
+        tvw.setFixedHeight(45)
+        h.addWidget(tvw, 0, Qt.AlignVCenter)
         h.addSpacing(20)
 
         def group(label, widget):
             box = QHBoxLayout()
             box.setSpacing(6)
+            box.setContentsMargins(0, 0, 0, 0)
             lb = QLabel(label)
             lb.setObjectName("fieldLabel")
-            lb.setFixedWidth(70)
+            lb.setFixedWidth(52)
             lb.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             box.addWidget(lb)
             box.addWidget(widget)
@@ -1210,8 +1261,8 @@ class MainWindow(QMainWindow):
 
         # 参数区用网格：一行放不下就折到第二行，窄窗口也不会把控件切掉
         self._pg = pg = QGridLayout()
-        pg.setHorizontalSpacing(14)
-        pg.setVerticalSpacing(6)
+        pg.setHorizontalSpacing(30)
+        pg.setVerticalSpacing(10)
         h.addLayout(pg)
 
         self.cb_mode = ArrowCombo()
@@ -1359,14 +1410,16 @@ class MainWindow(QMainWindow):
         top_box.setObjectName("subcard")
         top_box.setAttribute(Qt.WA_StyledBackground, True)
         tlay = QVBoxLayout(top_box)
-        tlay.setContentsMargins(10, 8, 10, 8)
+        tlay.setContentsMargins(10, 8, 10, 10)
         tlay.setSpacing(7)
+        tlay.setSizeConstraint(QVBoxLayout.SetMinimumSize)
         sheet_box = QWidget()
         sheet_box.setObjectName("subcard")
         sheet_box.setAttribute(Qt.WA_StyledBackground, True)
         slay = QVBoxLayout(sheet_box)
-        slay.setContentsMargins(10, 8, 10, 8)
+        slay.setContentsMargins(10, 8, 10, 10)
         slay.setSpacing(4)
+        slay.setSizeConstraint(QVBoxLayout.SetMinimumSize)
 
         ph = QHBoxLayout()
         ph.setSpacing(12)
@@ -1927,7 +1980,7 @@ class MainWindow(QMainWindow):
         en = self._lang == "en"
         dark = self._theme == "dark"
         ct = "#bcc8c2" if dark else "#3a4742"
-        ch = "#e6f2e9" if dark else "#1f2724"
+        ch = "#e8f1f3" if dark else "#1f2724"
         ca = "#8fb8a6" if dark else "#3f8f6b"
         cl = "#272d2e" if dark else "#e0e8e4"
         rows = [
@@ -2071,7 +2124,7 @@ class MainWindow(QMainWindow):
                   "<b>曝光预览</b>是个开关：开了整张按算出的 EV 调整（线性乘 2^EV，走 LUT，"
                   "只多几毫秒），关掉就是原图。这是近似——±1 档以内和 LR 基本一致，"
                   "大正值会比 LR 更容易死白。" % ch)
-        cm = "#8fa79a" if dark else "#7b8782"
+        cm = "#8ea3ae" if dark else "#7b8782"
         if en:
             copy = ("© 2026 Zheng Tianyu — Laboratory of Systematics and Evolutionary "
                     "Entomology, China Agricultural University")
@@ -2103,7 +2156,7 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(qss)
         self.cfg.update(theme=name)
         if getattr(self, "logo_title", None) is not None:
-            acc = "#22c55e" if name == "dark" else "#10893e"
+            acc = "#9ad6b6" if name == "dark" else "#10893e"
             self.logo_title.setText(
                 f"iKun <span style='color:{acc}'>Insect Studio</span>")
         if getattr(self, "b_theme", None) is not None:
@@ -3425,70 +3478,71 @@ THEMES = {}
 
 THEMES["dark"] = """
 * { outline: none; }
-QWidget#root, QMainWindow { background:#0d1512; }
-QWidget#trainpage { background:#0d1512; }
-QSplitter { background:#0d1512; }
+QWidget#root, QMainWindow { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,
+    stop:0 #1c2f3a, stop:1 #142430); }
+QWidget#trainpage { background:#0e1822; }
+QSplitter { background:#16232e; }
 QSplitter::handle { background:transparent; }
 QSplitter::handle:horizontal { width:8px; background:transparent; }
 QSplitter::handle:vertical { height:10px; background:transparent; }
-QStatusBar { background:#0d1512; color:#8fa79a; border:none; }
+QStatusBar { background:#0e1822; color:#8ea3ae; border:none; }
 QStatusBar::item { border:none; }
 
-QFrame#topbar { background:#14201a; border:1px solid #223129; border-radius:10px; }
-QLabel#logo { color:#e6f2e9; }
-QLabel#subtitle { color:#8ba396; font-size:10px; letter-spacing:0.4px; }
-QLabel#fieldLabel { color:#8fa79a; font-size:12px; }
+QFrame#topbar { background:#16232e; border:1px solid #2a3b49; border-radius:10px; }
+QLabel#logo { color:#e8f1f3; }
+QLabel#subtitle { color:#8ea3ae; font-size:10px; letter-spacing:0.4px; }
+QLabel#fieldLabel { color:#8ea3ae; font-size:12px; }
 QLabel#cardTitle { color:#dde5e0; font-size:14px; font-weight:600; }
-QLabel#counter { color:#8fa79a; font-size:12px; }
-QLabel#hint { color:#8fa79a; font-size:12px; }
+QLabel#counter { color:#8ea3ae; font-size:12px; }
+QLabel#hint { color:#8ea3ae; font-size:12px; }
 QLabel#stat { color:#a3afaa; font-size:12px; }
 QLabel#curName { color:#dde5e0; font-size:12px; font-weight:600; }
 
 QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
-QFrame#card { background:#14201a; border:1px solid #223129; border-radius:10px; }
-QLabel#preview { background:#0b0f0d; border:1px solid #223129; border-radius:8px;
-    color:#8fa79a; font-size:13px; }
+QFrame#card { background:#16232e; border:1px solid #2a3b49; border-radius:10px; }
+QLabel#preview { background:#0b0f0d; border:1px solid #2a3b49; border-radius:8px;
+    color:#8ea3ae; font-size:13px; }
 
 QTabWidget::pane { border:none; background:transparent; }
 QTabBar::tab { background:transparent; color:#93a09b; padding:8px 18px;
     margin-right:4px; border-radius:7px; font-size:13px; }
 QTabBar::tab:hover { color:#c7d2cc; background:#171d1a; }
-QTabBar::tab:selected { color:#eaf4ee; background:#17251e; }
+QTabBar::tab:selected { color:#eaf4ee; background:#1b2b38; }
 
-QPushButton { background:#17251e; border:1px solid #223129; padding:7px 16px;
-    border-radius:7px; color:#d7e6da; font-size:13px; }
-QPushButton:hover { background:#223129; border-color:#3d4542; }
-QPushButton:pressed { background:#101a15; }
+QPushButton { background:#1b2b38; border:1px solid #2a3b49; padding:7px 16px;
+    border-radius:7px; color:#e8f1f3; font-size:13px; }
+QPushButton:hover { background:#2a3b49; border-color:#3d4542; }
+QPushButton:pressed { background:#12202b; }
 QPushButton#primary { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
-    stop:0 #1fae55, stop:1 #0f7a37); border:1px solid #22c55e; color:#ffffff; font-weight:600; }
+    stop:0 #1fae55, stop:1 #0f7a37); border:1px solid #9ad6b6; color:#ffffff; font-weight:600; }
 QPushButton#primary:hover { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
-    stop:0 #26c45f, stop:1 #128a3c); }
-QPushButton#ghost { background:transparent; border:1px solid #223129; color:#a3afaa; }
-QPushButton#ghost:hover { background:#17251e; color:#d3ddd7; }
-QPushButton:disabled { color:#5c6663; border-color:#223129; }
+    stop:0 #52b4ac, stop:1 #3a7dab); }
+QPushButton#ghost { background:transparent; border:1px solid #2a3b49; color:#a3afaa; }
+QPushButton#ghost:hover { background:#1b2b38; color:#d3ddd7; }
+QPushButton:disabled { color:#5c6663; border-color:#2a3b49; }
 
-QComboBox { background:#101a15; border:1px solid #223129; padding:6px 8px;
-    border-radius:7px; color:#d7e6da; min-width:86px; }
-QDoubleSpinBox { background:#101a15; border:1px solid #223129; padding:6px 8px;
-    border-radius:7px; color:#d7e6da; min-width:96px; }
+QComboBox { background:#12202b; border:1px solid #2a3b49; padding:6px 8px;
+    border-radius:7px; color:#e8f1f3; min-width:86px; }
+QDoubleSpinBox { background:#12202b; border:1px solid #2a3b49; padding:6px 8px;
+    border-radius:7px; color:#e8f1f3; min-width:96px; }
 QDoubleSpinBox:hover { border-color:#3d4542; }
-QDoubleSpinBox#evspin { padding-right:22px; color:#d7e6da; }
-QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:17px; background:#101a15;
-    border-left:1px solid #223129; }
-QDoubleSpinBox::up-arrow { image:url(@SPIN_UP@); width:9px; height:6px; }
-QDoubleSpinBox::down-arrow { image:url(@SPIN_DOWN@); width:9px; height:6px; }
+QDoubleSpinBox#evspin { padding-right:22px; color:#e8f1f3; }
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:17px; background:#12202b;
+    border-left:1px solid #2a3b49; }
+QDoubleSpinBox::up-arrow { image:none; width:0px; height:0px; }
+QDoubleSpinBox::down-arrow { image:none; width:0px; height:0px; }
 QComboBox:hover { border-color:#3d4542; }
 QComboBox::drop-down { border:none; width:18px; }
-QComboBox QAbstractItemView { background:#101a15; border:1px solid #223129;
-    selection-background-color:#26453a; selection-color:#eaf4ee; color:#d7e6da; padding:4px; }
+QComboBox QAbstractItemView { background:#12202b; border:1px solid #2a3b49;
+    selection-background-color:#26453a; selection-color:#eaf4ee; color:#e8f1f3; padding:4px; }
 
-QLineEdit { background:#101a15; border:1px solid #223129; padding:7px 10px;
-    border-radius:7px; color:#d7e6da; }
+QLineEdit { background:#12202b; border:1px solid #2a3b49; padding:7px 10px;
+    border-radius:7px; color:#e8f1f3; }
 
 QProgressBar { background:#1a1f1d; border:none; border-radius:4px; color:#c8d4ce; }
-QProgressBar::chunk { background:#16a34a; border-radius:4px; }
+QProgressBar::chunk { background:#47a49d; border-radius:4px; }
 
-QGroupBox { border:1px solid #223129; border-radius:10px; margin-top:14px;
+QGroupBox { border:1px solid #2a3b49; border-radius:10px; margin-top:14px;
     padding:12px 10px 10px 10px; color:#b3bfb9; }
 QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 6px;
     color:#8fb8a6; font-size:12px; }
@@ -3501,103 +3555,104 @@ QListWidget#queue::item:selected { background:#26453a; color:#eaf4ee; }
 QListWidget#grid { background:transparent; border:none; }
 QListWidget#grid::item { border:2px solid transparent; border-radius:7px; }
 QListWidget#grid::item:hover { border-color:#3d5a4c; }
-QListWidget#grid::item:selected { border:2px solid #16a34a; background:transparent; }
-QListWidget#listbox { background:#0d1512; border:1px solid #223129; border-radius:8px; }
+QListWidget#grid::item:selected { border:2px solid #47a49d; background:transparent; }
+QListWidget#listbox { background:#0e1822; border:1px solid #2a3b49; border-radius:8px; }
 QListWidget#listbox::item { padding:4px 8px; border-radius:5px; color:#c6d1cb; }
 QListWidget#listbox::item:selected { background:#26453a; color:#eaf4ee; }
 
 QScrollArea { background:transparent; border:none; }
 QScrollArea > QWidget > QWidget { background:transparent; }
 
-QTextEdit#log { background:#0d1211; border:1px solid #223129; border-radius:8px;
+QTextEdit#log { background:#0d1211; border:1px solid #2a3b49; border-radius:8px;
     color:#b3bfb9; padding:8px; }
 
 QCheckBox { color:#a3afaa; font-size:13px; spacing:7px; }
 QCheckBox::indicator { width:15px; height:15px; border-radius:4px;
-    border:1px solid #3a423e; background:#101a15; }
-QCheckBox::indicator:checked { background:#16a34a; border-color:#22c55e; }
+    border:1px solid #3a423e; background:#12202b; }
+QCheckBox::indicator:checked { background:#47a49d; border-color:#9ad6b6; }
 
 QScrollBar:vertical { background:transparent; width:10px; margin:2px; }
-QScrollBar::handle:vertical { background:#223129; border-radius:5px; min-height:30px; }
+QScrollBar::handle:vertical { background:#2a3b49; border-radius:5px; min-height:30px; }
 QScrollBar::handle:vertical:hover { background:#3d4542; }
 QScrollBar::add-line, QScrollBar::sub-line { height:0; }
 QScrollBar:horizontal { background:transparent; height:10px; }
-QScrollBar::handle:horizontal { background:#223129; border-radius:5px; }
+QScrollBar::handle:horizontal { background:#2a3b49; border-radius:5px; }
 
-QStatusBar { background:#0d1512; color:#8fa79a; font-size:12px; }
+QStatusBar { background:#0e1822; color:#8ea3ae; font-size:12px; }
 QStatusBar::item { border:none; }
 """
 
 THEMES["light"] = """
-QSplitter { background:#eef5ef; }
+QSplitter { background:#f4f9f3; }
 QSplitter::handle { background:transparent; }
 QSplitter::handle:horizontal { width:8px; background:transparent; }
 QSplitter::handle:vertical { height:10px; background:transparent; }
-QStatusBar { background:#f4faf5; color:#4f5b56; border:none; }
+QStatusBar { background:#f2f7f1; color:#4f5b56; border:none; }
 QStatusBar::item { border:none; }
 * { outline: none; }
-QWidget#root, QMainWindow { background:#eef5ef; }
-QWidget#trainpage { background:#eef5ef; }
+QWidget#root, QMainWindow { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,
+    stop:0 #f7fcf4, stop:1 #e4f1e6); }
+QWidget#trainpage { background:#f4f9f3; }
 
-QFrame#topbar { background:#ffffff; border:1px solid #d9e8dc; border-radius:10px; }
-QLabel#logo { color:#14211a; }
-QLabel#subtitle { color:#5d6f63; font-size:10px; letter-spacing:0.4px; }
+QFrame#topbar { background:#ffffff; border:1px solid #e2ebe4; border-radius:10px; }
+QLabel#logo { color:#1b2f3a; }
+QLabel#subtitle { color:#6d838d; font-size:10px; letter-spacing:0.4px; }
 QLabel#fieldLabel { color:#4f5b56; font-size:12px; }
-QLabel#cardTitle { color:#14211a; font-size:14px; font-weight:600; }
-QLabel#counter { color:#5d6f63; font-size:12px; }
+QLabel#cardTitle { color:#1b2f3a; font-size:14px; font-weight:600; }
+QLabel#counter { color:#6d838d; font-size:12px; }
 QLabel#hint { color:#4f5b56; font-size:12px; }
 QLabel#stat { color:#42504a; font-size:12px; }
-QLabel#curName { color:#14211a; font-size:12px; font-weight:600; }
+QLabel#curName { color:#1b2f3a; font-size:12px; font-weight:600; }
 
 QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
 QWidget#subcard { background:#fbfdfc; border:1px solid #cfdcd4; border-radius:10px; }
-QFrame#card { background:#ffffff; border:1px solid #d9e8dc; border-radius:10px; }
-QLabel#preview { background:#eef3f0; border:1px solid #d9e8dc; border-radius:8px;
+QFrame#card { background:#ffffff; border:1px solid #e2ebe4; border-radius:10px; }
+QLabel#preview { background:#eef3f0; border:1px solid #e2ebe4; border-radius:8px;
     color:#4f5b56; font-size:13px; }
 
 QTabWidget::pane { border:none; background:transparent; }
-QTabBar::tab { background:transparent; color:#5d6f63; padding:8px 18px;
+QTabBar::tab { background:transparent; color:#6d838d; padding:8px 18px;
     margin-right:4px; border-radius:7px; font-size:13px; }
-QTabBar::tab:hover { color:#14211a; background:#eaefec; }
+QTabBar::tab:hover { color:#1b2f3a; background:#eaefec; }
 QTabBar::tab:selected { color:#123024; background:#dcebe3; }
 
-QPushButton { background:#ffffff; border:1px solid #d9e8dc; padding:7px 16px;
-    border-radius:7px; color:#1b2a21; font-size:13px; }
+QPushButton { background:#ffffff; border:1px solid #e2ebe4; padding:7px 16px;
+    border-radius:7px; color:#1b2f3a; font-size:13px; }
 QPushButton:hover { background:#f2f7f4; border-color:#bccfc5; }
 QPushButton:pressed { background:#e8f0eb; }
 QPushButton#primary { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
-    stop:0 #16a34a, stop:1 #0b6b2e); border:1px solid #10893e; color:#ffffff; font-weight:600; }
+    stop:0 #336e99, stop:1 #0b6b2e); border:1px solid #2e4e77; color:#ffffff; font-weight:600; }
 QPushButton#primary:hover { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,
-    stop:0 #1cb955, stop:1 #0a7a34); border-color:#10893e; }
-QPushButton#ghost { background:transparent; border:1px solid #d9e8dc; color:#42504a; }
+    stop:0 #3d80b0, stop:1 #2e4e77); border-color:#24405f; }
+QPushButton#ghost { background:transparent; border:1px solid #e2ebe4; color:#42504a; }
 QPushButton#ghost:hover { background:#f2f7f4; color:#16201b; }
-QPushButton:disabled { color:#a9b5b0; border-color:#e2eee5; }
+QPushButton:disabled { color:#a9b5b0; border-color:#e5efe4; }
 
-QComboBox { background:#ffffff; border:1px solid #d9e8dc; padding:6px 8px;
-    border-radius:7px; color:#1b2a21; min-width:86px; }
-QDoubleSpinBox { background:#ffffff; border:1px solid #d9e8dc; padding:6px 8px;
-    border-radius:7px; color:#1b2a21; min-width:96px; }
+QComboBox { background:#ffffff; border:1px solid #e2ebe4; padding:6px 8px;
+    border-radius:7px; color:#1b2f3a; min-width:86px; }
+QDoubleSpinBox { background:#ffffff; border:1px solid #e2ebe4; padding:6px 8px;
+    border-radius:7px; color:#1b2f3a; min-width:96px; }
 QDoubleSpinBox:hover { border-color:#bccfc5; }
-QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:17px; background:#f4faf5;
-    border-left:1px solid #d9e8dc; }
-QDoubleSpinBox::up-arrow { image:url(@SPIN_UP@); width:9px; height:6px; }
-QDoubleSpinBox::down-arrow { image:url(@SPIN_DOWN@); width:9px; height:6px; }
-QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:17px; background:#f4faf5;
-    border-left:1px solid #d9e8dc; }
-QDoubleSpinBox::up-arrow { image:url(@SPIN_UP@); width:9px; height:6px; }
-QDoubleSpinBox::down-arrow { image:url(@SPIN_DOWN@); width:9px; height:6px; }
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:17px; background:#f2f7f1;
+    border-left:1px solid #e2ebe4; }
+QDoubleSpinBox::up-arrow { image:none; width:0px; height:0px; }
+QDoubleSpinBox::down-arrow { image:none; width:0px; height:0px; }
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width:17px; background:#f2f7f1;
+    border-left:1px solid #e2ebe4; }
+QDoubleSpinBox::up-arrow { image:none; width:0px; height:0px; }
+QDoubleSpinBox::down-arrow { image:none; width:0px; height:0px; }
 QComboBox:hover { border-color:#bccfc5; }
 QComboBox::drop-down { border:none; width:18px; }
-QComboBox QAbstractItemView { background:#ffffff; border:1px solid #d9e8dc;
-    selection-background-color:#dcebe3; selection-color:#10251c; color:#1b2a21; padding:4px; }
+QComboBox QAbstractItemView { background:#ffffff; border:1px solid #e2ebe4;
+    selection-background-color:#dcebe3; selection-color:#10251c; color:#1b2f3a; padding:4px; }
 
-QLineEdit { background:#ffffff; border:1px solid #d9e8dc; padding:7px 10px;
-    border-radius:7px; color:#1b2a21; }
+QLineEdit { background:#ffffff; border:1px solid #e2ebe4; padding:7px 10px;
+    border-radius:7px; color:#1b2f3a; }
 
-QProgressBar { background:#e4eee8; border:none; border-radius:4px; color:#1b2a21; }
-QProgressBar::chunk { background:#16a34a; border-radius:4px; }
+QProgressBar { background:#e4eee8; border:none; border-radius:4px; color:#1b2f3a; }
+QProgressBar::chunk { background:#336e99; border-radius:4px; }
 
-QGroupBox { border:1px solid #d9e8dc; border-radius:10px; margin-top:14px;
+QGroupBox { border:1px solid #e2ebe4; border-radius:10px; margin-top:14px;
     padding:12px 10px 10px 10px; color:#33413a; }
 QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 6px;
     color:#2f7d5c; font-size:12px; }
@@ -3610,21 +3665,21 @@ QListWidget#queue::item:selected { background:#dcebe3; color:#10251c; }
 QListWidget#grid { background:transparent; border:none; }
 QListWidget#grid::item { border:2px solid transparent; border-radius:7px; }
 QListWidget#grid::item:hover { border-color:#bcd8c9; }
-QListWidget#grid::item:selected { border:2px solid #10893e; background:transparent; }
-QListWidget#listbox { background:#fbfdfc; border:1px solid #d9e8dc; border-radius:8px; }
-QListWidget#listbox::item { padding:4px 8px; border-radius:5px; color:#1b2a21; }
+QListWidget#grid::item:selected { border:2px solid #2e4e77; background:transparent; }
+QListWidget#listbox { background:#fbfdfc; border:1px solid #e2ebe4; border-radius:8px; }
+QListWidget#listbox::item { padding:4px 8px; border-radius:5px; color:#1b2f3a; }
 QListWidget#listbox::item:selected { background:#dcebe3; color:#10251c; }
 
 QScrollArea { background:transparent; border:none; }
 QScrollArea > QWidget > QWidget { background:transparent; }
 
-QTextEdit#log { background:#fbfdfc; border:1px solid #d9e8dc; border-radius:8px;
-    color:#1b2a21; padding:8px; }
+QTextEdit#log { background:#fbfdfc; border:1px solid #e2ebe4; border-radius:8px;
+    color:#1b2f3a; padding:8px; }
 
 QCheckBox { color:#42504a; font-size:13px; spacing:7px; }
 QCheckBox::indicator { width:15px; height:15px; border-radius:4px;
     border:1px solid #bfd0c7; background:#ffffff; }
-QCheckBox::indicator:checked { background:#16a34a; border-color:#10893e; }
+QCheckBox::indicator:checked { background:#336e99; border-color:#2e4e77; }
 
 QScrollBar:vertical { background:transparent; width:10px; margin:2px; }
 QScrollBar::handle:vertical { background:#cfdcd5; border-radius:5px; min-height:30px; }
@@ -3633,6 +3688,6 @@ QScrollBar::add-line, QScrollBar::sub-line { height:0; }
 QScrollBar:horizontal { background:transparent; height:10px; }
 QScrollBar::handle:horizontal { background:#cfdcd5; border-radius:5px; }
 
-QStatusBar { background:#eef5ef; color:#4f5b56; font-size:12px; }
+QStatusBar { background:#f4f9f3; color:#4f5b56; font-size:12px; }
 QStatusBar::item { border:none; }
 """
