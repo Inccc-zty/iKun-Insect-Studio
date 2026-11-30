@@ -1324,7 +1324,9 @@ class MainWindow(QMainWindow):
         self.cb_seg = ArrowCombo()
         self.cb_seg.addItems(self._t("segs"))
         _seg = int(self.cfg.get("seg_size") or 768)
+        self.cb_seg.blockSignals(True)
         self.cb_seg.setCurrentIndex({768: 0, 512: 1, 384: 2}.get(_seg, 0))
+        self.cb_seg.blockSignals(False)
         self.cb_seg.currentIndexChanged.connect(self._seg_changed)
         g2 = group(self._t("precision"), self.cb_seg)
         pg.addLayout(g2, 0, 1)
@@ -3040,7 +3042,7 @@ class MainWindow(QMainWindow):
 
     def _seg_changed(self):
         """用户手动选了精度：以后不再自动降级。"""
-        self.cfg.update(seg_auto=False)
+        self.cfg.update(seg_auto=False, seg_user_set=True)
         self._cfg_changed()
 
     def _train_src_changed(self):

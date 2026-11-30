@@ -168,11 +168,11 @@ def main():
     cfg = Config()
     # 掩膜尺寸按显存给默认：4GB 及以上 768（实测 4GB 能稳跑），更低 512，纯 CPU 384
     try:
-        if cfg.get("seg_auto"):
+        if not cfg.get("seg_user_set"):
             import torch
             if torch.cuda.is_available():
                 _gb = torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
-                cfg.update(seg_size=768 if _gb >= 4 else 512)
+                cfg.update(seg_size=768 if _gb >= 3.9 else 512)
             else:
                 cfg.update(seg_size=384)
     except Exception:      # noqa: BLE001
@@ -213,6 +213,17 @@ def main():
     if port:
         w.status.showMessage(f"本地 API 已就绪：http://127.0.0.1:{port}/api/ai", 15000)
     w.show()
+    _shot = os.environ.get("IKUN_SHOT")
+    if _shot:
+        from PySide6.QtCore import QTimer as _QT
+
+        def _grab():
+            try:
+                w.grab().save(_shot)
+                print("[shot]", _shot, flush=True)
+            except Exception as e:      # noqa: BLE001
+                print("[shot-fail]", e, flush=True)
+        _QT.singleShot(3000, _grab)
     return qapp.exec()
 
 
