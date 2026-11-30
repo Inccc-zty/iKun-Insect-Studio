@@ -1442,7 +1442,7 @@ class MainWindow(QMainWindow):
         lv.addWidget(self.list, 1)
         self.split_main = _ThinSplitter(Qt.Horizontal)
         self.split_main.setChildrenCollapsible(False)
-        self.split_main.setHandleWidth(6)
+        self.split_main.setHandleWidth(4)
         self.split_main.addWidget(left)
 
         # ---------- 右：预览 + 当前数字 + 缩略图墙
@@ -1626,7 +1626,7 @@ class MainWindow(QMainWindow):
         self._card_top, self._card_sheet = top_box, sheet_box
         self.split_right.addWidget(top_box)
         self.split_right.addWidget(sheet_box)
-        self.split_right.setHandleWidth(8)
+        self.split_right.setHandleWidth(5)
         self.split_right.setStretchFactor(0, 1)
         self.split_right.setStretchFactor(1, 1)
         top_box.setMinimumHeight(240)
@@ -1646,8 +1646,8 @@ class MainWindow(QMainWindow):
         return wrap
 
     def _footer(self):
-        card = QFrame()
-        card.setObjectName("card")
+        card = _Card()
+        self._card_footer = card
         h = QHBoxLayout(card)
         h.setContentsMargins(16, 9, 16, 9)
         h.setSpacing(16)
@@ -1664,7 +1664,13 @@ class MainWindow(QMainWindow):
             x.setObjectName("stat")
             x.setMinimumWidth(96)
             h.addWidget(x)
-        return card
+        wrap = QWidget()
+        wrap.setAttribute(Qt.WA_NoSystemBackground, True)
+        wv = QVBoxLayout(wrap)
+        wv.setContentsMargins(8, 0, 8, 8)
+        wv.setSpacing(0)
+        wv.addWidget(card)
+        return wrap
 
     def _tab_train(self):
         page = QWidget()
@@ -2244,6 +2250,8 @@ class MainWindow(QMainWindow):
         self._dark = (name == "dark")          # 子控件靠它决定画深色还是浅色
         card_bg = "#16232e" if name == "dark" else "#ffffff"
         card_bd = "#2a3b49" if name == "dark" else "#e2ebe4"
+        if getattr(self, "_card_footer", None) is not None:
+            self._card_footer.set_colors(card_bg, card_bd, 10)
         for c in (getattr(self, "_card_top", None), getattr(self, "_card_sheet", None)):
             if c is not None:
                 c.set_colors(card_bg, card_bd, 12)
