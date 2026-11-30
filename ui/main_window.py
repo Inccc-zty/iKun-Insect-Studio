@@ -155,7 +155,7 @@ TEXT = {
         "model_auto_switched": "已自动切到新训练的模型：{n}",
         "model_pick": "点这里选择要用的模型",
         "ver_now": "当前版本 {v}",
-        "seg_down": "这一张用了 {s} 秒，掩膜已自动从 {a} 降到 {b}（可在「精度」里改回来）",
+        "seg_down": "前 10 张平均 {s} 秒，掩膜尺寸已从 {a} 降到 {b}（可在「精度」里改回来）",
         "dev_cuda": "计算设备：CUDA · {n}（自动）",
         "dev_mps": "计算设备：Apple GPU（MPS，自动）",
         "dev_cpu": "计算设备：CPU（没检测到可用显卡）——会很慢，建议换有显卡的机器",
@@ -323,7 +323,7 @@ TEXT = {
         "model_auto_switched": "Switched to the newly trained model: {n}",
         "model_pick": "Click to pick a model",
         "ver_now": "Version {v}",
-        "seg_down": "One photo took {s}s — mask auto-dropped {a} → {b} (changeable in Precision)",
+        "seg_down": "First 10 photos averaged {s}s — mask size auto-dropped {a} → {b} (changeable in Precision)",
         "dev_cuda": "Device: CUDA · {n} (auto)",
         "dev_mps": "Device: Apple GPU (MPS, auto)",
         "dev_cpu": "Device: CPU (no usable GPU found) — much slower",
@@ -3437,7 +3437,7 @@ class MainWindow(QMainWindow):
             self.cb_seg.setCurrentIndex(idx)
             self.cb_seg.blockSignals(False)
             self.status.showMessage(
-                self._t("seg_down", a=note["from"], b=note["to"], s=note["sec"]), 15000)
+                self._t("seg_down", a=note["from"], b=note["to"], s=note.get("avg")), 15000)
         txt = self._t("done", d=finished, t=total)
         if failed:
             txt += self._t("fail", n=failed)
@@ -3717,7 +3717,7 @@ QStatusBar::item { border:none; }
 """
 
 THEMES["light"] = """
-QSplitter { background:#f4f9f3; }
+QSplitter { background:#ffffff; }
 QSplitter::handle { background:transparent; }
 QSplitter::handle:horizontal { width:8px; background:transparent; }
 QSplitter::handle:vertical { height:10px; background:transparent; }
@@ -3725,7 +3725,7 @@ QStatusBar { background:#f2f7f1; color:#4f5b56; border:none; }
 QStatusBar::item { border:none; }
 * { outline: none; }
 QWidget#root, QMainWindow { background:#ffffff; }
-QWidget#trainpage { background:#f4f9f3; }
+QWidget#trainpage { background:#ffffff; }
 
 QFrame#topbar { background:#ffffff; border:1px solid #e2ebe4; border-radius:10px; }
 QLabel#logo { color:#1b2f3a; }
@@ -3738,7 +3738,6 @@ QLabel#stat { color:#42504a; font-size:12px; }
 QLabel#curName { color:#1b2f3a; font-size:12px; font-weight:600; }
 
 QWidget#subcard { background:#111614; border:1px solid #303a35; border-radius:10px; }
-QWidget#subcard { background:#fbfdfc; border:1px solid #cfdcd4; border-radius:10px; }
 QFrame#card { background:#ffffff; border:1px solid #e2ebe4; border-radius:20px; }
 QLabel#preview { background:transparent; border:none;
     color:#4f5b56; font-size:13px; }
@@ -3799,14 +3798,14 @@ QListWidget#grid { background:transparent; border:none; }
 QListWidget#grid::item { border:2px solid transparent; border-radius:7px; }
 QListWidget#grid::item:hover { border-color:#bcd8c9; }
 QListWidget#grid::item:selected { border:2px solid #2e4e77; background:transparent; }
-QListWidget#listbox { background:#fbfdfc; border:1px solid #e2ebe4; border-radius:8px; }
+QListWidget#listbox { background:#ffffff; border:1px solid #e2ebe4; border-radius:8px; }
 QListWidget#listbox::item { padding:4px 8px; border-radius:5px; color:#1b2f3a; }
 QListWidget#listbox::item:selected { background:#dcebe3; color:#10251c; }
 
 QScrollArea { background:transparent; border:none; }
 QScrollArea > QWidget > QWidget { background:transparent; }
 
-QTextEdit#log { background:#fbfdfc; border:1px solid #e2ebe4; border-radius:8px;
+QTextEdit#log { background:#ffffff; border:1px solid #e2ebe4; border-radius:8px;
     color:#1b2f3a; padding:8px; }
 
 QCheckBox { color:#42504a; font-size:13px; spacing:7px; }

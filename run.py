@@ -169,12 +169,15 @@ def main():
     # 掩膜尺寸按显存给默认：4GB 及以上 768（实测 4GB 能稳跑），更低 512，纯 CPU 384
     try:
         if not cfg.get("seg_user_set"):
-            import torch
-            if torch.cuda.is_available():
-                _gb = torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
-                cfg.update(seg_size=768 if _gb >= 3.9 else 512)
-            else:
-                cfg.update(seg_size=384)
+            _keep = cfg.get("seg_auto_value")
+            if not _keep:                     # 首次才按显存算；之后沿用上次记住的
+                import torch
+                if torch.cuda.is_available():
+                    _gb = torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
+                    _keep = 768 if _gb >= 3.9 else 512
+                else:
+                    _keep = 384
+            cfg.update(seg_size=_keep, seg_auto_value=_keep)
     except Exception:      # noqa: BLE001
         pass
 

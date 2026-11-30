@@ -17,6 +17,7 @@ DEFAULTS = {
     "seg_size": 768,          # 512 省显存
     "seg_auto": True,         # 由显存自动决定，用户手动改过后置 False
     "seg_user_set": False,    # 用户亲手改过精度
+    "seg_auto_value": None,   # 自动选定的尺寸，关软件后沿用
     "device": "cuda",         # cuda | cpu
     "coef": "",               # 裁切系数：空 = 内置 105 项；否则填 data/models/crop/*.json
     "ev_coef": "",            # 曝光系数：空 = 内置；否则填 data/models/ev/*.json

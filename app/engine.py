@@ -320,6 +320,7 @@ class Engine:
                 return
             self.running = True
             self.paused = False
+            self._seg_times = []          # 每批重新数前 10 张
             self.started_at = time.time()
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -485,18 +486,32 @@ class Engine:
                 self.results = self.results[-300:]
 
     def _maybe_downgrade(self, elapsed):
-        """单张超过 6 秒就把掩膜降一档（768→512→384），用户手动改过就不再动。"""
+        """前 10 张平均超过 6 秒 → 掩膜降一档（768→512→384），并记住这个值。
+
+        只看前 10 张的平均，避免个别大图把整批降级；降完重新计数，
+        下次再慢 10 张还能继续降。用户手动调过精度就不再自动动。
+        """
         if not self.cfg.get("seg_auto"):
             return
         try:
             seg = int(self.cfg.get("seg_size") or 768)
         except Exception:      # noqa: BLE001
             return
-        if elapsed < 6.0 or seg <= 384:
+        if seg <= 384:
+            return
+        buf = getattr(self, "_seg_times", None)
+        if buf is None:
+            buf = self._seg_times = []
+        buf.append(float(elapsed))
+        if len(buf) < 10:
+            return
+        avg = sum(buf) / len(buf)
+        buf.clear()
+        if avg <= 6.0:
             return
         new = 512 if seg >= 768 else 384
-        self.cfg.update(seg_size=new)
-        self.auto_note = {"from": seg, "to": new, "sec": round(elapsed, 1)}
+        self.cfg.update(seg_size=new, seg_auto_value=new)   # 写盘：关掉软件也记得
+        self.auto_note = {"from": seg, "to": new, "avg": round(avg, 1)}
 
     # ---------------------------------------------------------------- 单张
     def _process(self, path):
