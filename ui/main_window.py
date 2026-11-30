@@ -1667,7 +1667,8 @@ class MainWindow(QMainWindow):
         wrap = QWidget()
         wrap.setAttribute(Qt.WA_NoSystemBackground, True)
         wv = QVBoxLayout(wrap)
-        wv.setContentsMargins(8, 0, 8, 8)
+        # 左右必须 0：和上面的队列卡/预览卡同一条竖线，不能缩进去
+        wv.setContentsMargins(0, 8, 0, 0)
         wv.setSpacing(0)
         wv.addWidget(card)
         return wrap
