@@ -1236,7 +1236,7 @@ class MainWindow(QMainWindow):
         v.addWidget(self.tabs, 1)
         self.setCentralWidget(root)
         self.status = self.statusBar()
-        self.status.showMessage(self._t("ready"))
+        self.status.showMessage("")
 
     def _topbar(self):
         bar = QFrame()
@@ -2451,7 +2451,7 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().adjustSize()
         if self.centralWidget() is not None and self.centralWidget().layout():
             self.centralWidget().layout().activate()
-        self.status.showMessage(self._t("ready"))
+        self.status.showMessage("")
 
     def _update_legend(self):
         if not hasattr(self, "legend_layout"):
@@ -3699,7 +3699,8 @@ QScrollBar::add-line, QScrollBar::sub-line { height:0; }
 QScrollBar:horizontal { background:transparent; height:10px; }
 QScrollBar::handle:horizontal { background:#2a3b49; border-radius:5px; }
 
-QStatusBar { background:#0e1822; color:#8ea3ae; font-size:12px; }
+QStatusBar { background:#16232e; color:#8ea3ae; font-size:12px;
+    border:1px solid #2a3b49; border-radius:9px; margin:0 6px 4px 6px; }
 QStatusBar::item { border:none; }
 """
 
