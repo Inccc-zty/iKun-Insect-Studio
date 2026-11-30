@@ -155,7 +155,7 @@ TEXT = {
         "model_auto_switched": "已自动切到新训练的模型：{n}",
         "model_pick": "点这里选择要用的模型",
         "ver_now": "当前版本 {v}",
-        "seg_down": "前 10 张平均 {s} 秒，掩膜尺寸已从 {a} 降到 {b}（可在「精度」里改回来）",
+        "seg_down": "前 10 张平均 {s} 秒，掩膜尺寸已从 {a} 降到 {b}；想改回去，点上方「精度」选 {a}",
         "dev_cuda": "计算设备：CUDA · {n}（自动）",
         "dev_mps": "计算设备：Apple GPU（MPS，自动）",
         "dev_cpu": "计算设备：CPU（没检测到可用显卡）——会很慢，建议换有显卡的机器",
@@ -323,7 +323,7 @@ TEXT = {
         "model_auto_switched": "Switched to the newly trained model: {n}",
         "model_pick": "Click to pick a model",
         "ver_now": "Version {v}",
-        "seg_down": "First 10 photos averaged {s}s — mask size auto-dropped {a} → {b} (changeable in Precision)",
+        "seg_down": "First 10 photos averaged {s}s — mask dropped {a} → {b}; pick {a} in Precision to undo",
         "dev_cuda": "Device: CUDA · {n} (auto)",
         "dev_mps": "Device: Apple GPU (MPS, auto)",
         "dev_cpu": "Device: CPU (no usable GPU found) — much slower",
@@ -1236,7 +1236,7 @@ class MainWindow(QMainWindow):
         v.addWidget(self.tabs, 1)
         self.setCentralWidget(root)
         self.status = self.statusBar()
-        self.status.showMessage(self._t("ready"))
+        self.status.showMessage("")      # 圆角状态条里不放“就绪”，否则文字会跑到圆角外
 
     def _topbar(self):
         bar = QFrame()
@@ -2463,7 +2463,7 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().adjustSize()
         if self.centralWidget() is not None and self.centralWidget().layout():
             self.centralWidget().layout().activate()
-        self.status.showMessage(self._t("ready"))
+        self.status.showMessage("")      # 圆角状态条里不放“就绪”，否则文字会跑到圆角外
 
     def _update_legend(self):
         if not hasattr(self, "legend_layout"):
@@ -3724,7 +3724,8 @@ QSplitter::handle:vertical { height:10px; background:transparent; }
 QStatusBar { background:#f2f7f1; color:#4f5b56; border:none; }
 QStatusBar::item { border:none; }
 * { outline: none; }
-QWidget#root, QMainWindow { background:#ffffff; }
+QWidget#root, QMainWindow { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,
+    stop:0 #f7fcf4, stop:1 #e4f1e6); }
 QWidget#trainpage { background:#ffffff; }
 
 QFrame#topbar { background:#ffffff; border:1px solid #e2ebe4; border-radius:10px; }
@@ -3820,6 +3821,7 @@ QScrollBar::add-line, QScrollBar::sub-line { height:0; }
 QScrollBar:horizontal { background:transparent; height:10px; }
 QScrollBar::handle:horizontal { background:#cfdcd5; border-radius:5px; }
 
-QStatusBar { background:#ffffff; color:#6d838d; font-size:12px; }
+QStatusBar { background:#ffffff; color:#6d838d; font-size:12px;
+    border:1px solid #e2ebe4; border-radius:10px; margin:0 8px 6px 8px; }
 QStatusBar::item { border:none; }
 """
