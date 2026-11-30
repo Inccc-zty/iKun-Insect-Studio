@@ -484,8 +484,24 @@ class Engine:
                 self.results.append(task.result)
                 self.results = self.results[-300:]
 
+    def _maybe_downgrade(self, elapsed):
+        """单张超过 6 秒就把掩膜降一档（768→512→384），用户手动改过就不再动。"""
+        if not self.cfg.get("seg_auto"):
+            return
+        try:
+            seg = int(self.cfg.get("seg_size") or 768)
+        except Exception:      # noqa: BLE001
+            return
+        if elapsed < 6.0 or seg <= 384:
+            return
+        new = 512 if seg >= 768 else 384
+        self.cfg.update(seg_size=new)
+        self.auto_note = {"from": seg, "to": new, "sec": round(elapsed, 1)}
+
     # ---------------------------------------------------------------- 单张
     def _process(self, path):
+        import time as _t
+        _t0 = _t.time()
         cfg = self.cfg
         mode = cfg.get("mode")
         seg = int(cfg.get("seg_size"))
@@ -645,6 +661,7 @@ class Engine:
         if kit_holder[0] is not None:
             self.preview_images += 1
             self._remember_kit(path, kit_holder[0], (core, full, head))
+        self._maybe_downgrade(_t.time() - _t0)
         return out
 
     @staticmethod

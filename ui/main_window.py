@@ -155,6 +155,7 @@ TEXT = {
         "model_auto_switched": "已自动切到新训练的模型：{n}",
         "model_pick": "点这里选择要用的模型",
         "ver_now": "当前版本 {v}",
+        "seg_down": "这一张用了 {s} 秒，掩膜已自动从 {a} 降到 {b}（可在「精度」里改回来）",
         "dev_cuda": "计算设备：CUDA · {n}（自动）",
         "dev_mps": "计算设备：Apple GPU（MPS，自动）",
         "dev_cpu": "计算设备：CPU（没检测到可用显卡）——会很慢，建议换有显卡的机器",
@@ -322,6 +323,7 @@ TEXT = {
         "model_auto_switched": "Switched to the newly trained model: {n}",
         "model_pick": "Click to pick a model",
         "ver_now": "Version {v}",
+        "seg_down": "One photo took {s}s — mask auto-dropped {a} → {b} (changeable in Precision)",
         "dev_cuda": "Device: CUDA · {n} (auto)",
         "dev_mps": "Device: Apple GPU (MPS, auto)",
         "dev_cpu": "Device: CPU (no usable GPU found) — much slower",
@@ -1323,7 +1325,7 @@ class MainWindow(QMainWindow):
         self.cb_seg.addItems(self._t("segs"))
         _seg = int(self.cfg.get("seg_size") or 768)
         self.cb_seg.setCurrentIndex({768: 0, 512: 1, 384: 2}.get(_seg, 0))
-        self.cb_seg.currentIndexChanged.connect(self._cfg_changed)
+        self.cb_seg.currentIndexChanged.connect(self._seg_changed)
         g2 = group(self._t("precision"), self.cb_seg)
         pg.addLayout(g2, 0, 1)
 
@@ -1445,17 +1447,20 @@ class MainWindow(QMainWindow):
         right = QWidget()
         right.setAttribute(Qt.WA_NoSystemBackground, True)
         right.setAutoFillBackground(False)
+        right.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
         rv.setSpacing(7)
 
         # 预览区（开关 + 图例 + 预览 + 数字）与拼版区之间可拖动
         top_box = _Card()
+        top_box.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         tlay = QVBoxLayout(top_box)
         tlay.setContentsMargins(8, 8, 8, 8)
         tlay.setSpacing(7)
         tlay.setSizeConstraint(QVBoxLayout.SetMinimumSize)
         sheet_box = _Card()
+        sheet_box.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         slay = QVBoxLayout(sheet_box)
         slay.setContentsMargins(8, 8, 8, 8)
         slay.setSpacing(4)
@@ -2105,8 +2110,10 @@ class MainWindow(QMainWindow):
 
         # ---- 整条 AI 链路（2026-11-20 用户要求写进说明）
         if en:
+            seg = int(self.cfg.get("seg_size") or 768)
+            seg = int(self.cfg.get("seg_size") or 768)
             steps = [
-                ("1 · Segment", "Shrink the whole frame to 768², run BiRefNet once",
+                ("1 · Segment", f"Shrink the whole frame to {seg}², run BiRefNet once",
                  "One black-and-white mask: insect = white. This is the only place a big "
                  "network looks at the whole photo."),
                 ("2 · Body", "Erode the mask a little (opening), keep the largest blob",
@@ -2141,8 +2148,9 @@ class MainWindow(QMainWindow):
                     f'width the mask gets soft and the crop drifts; a pure back view still gets '
                     f'a plausible front-ish point — drag it if it looks wrong.</p>')
         else:
+            seg = int(self.cfg.get("seg_size") or 768)
             steps = [
-                ("1 · 分割", "整幅缩到 768²，跑一次 BiRefNet",
+                ("1 · 分割", f"整幅缩到 {seg}²（默认按显存选，4 GB 起 768），跑一次 BiRefNet",
                  "得到一张黑白掩膜：虫=白。整条链路只有这一步是「大网络看整张照片」。"),
                 ("2 · 身体", "掩膜做开运算（先腐蚀再膨胀），留最大的一块",
                  "腿和触角只有一两个像素宽，一腐蚀就断；剩下的就是躯干。外接矩形 = 身体框。"),
@@ -3030,6 +3038,11 @@ class MainWindow(QMainWindow):
     def _train_src(self):
         return ("crop_only", "xmp")[1 if self.cb_train_src.currentIndex() == 1 else 0]
 
+    def _seg_changed(self):
+        """用户手动选了精度：以后不再自动降级。"""
+        self.cfg.update(seg_auto=False)
+        self._cfg_changed()
+
     def _train_src_changed(self):
         self.cfg.update(train_src=self._train_src())
         self._sync_add_button()
@@ -3414,6 +3427,15 @@ class MainWindow(QMainWindow):
         self.pbar.setVisible(finished > 0 or getattr(self.engine, "running", False))
         if hasattr(self, "b_pause"):
             self.b_pause.setEnabled(bool(st.get("running")))
+        note = getattr(self.engine, "auto_note", None)
+        if note:
+            self.engine.auto_note = None
+            idx = {768: 0, 512: 1, 384: 2}.get(int(note["to"]), 1)
+            self.cb_seg.blockSignals(True)
+            self.cb_seg.setCurrentIndex(idx)
+            self.cb_seg.blockSignals(False)
+            self.status.showMessage(
+                self._t("seg_down", a=note["from"], b=note["to"], s=note["sec"]), 15000)
         txt = self._t("done", d=finished, t=total)
         if failed:
             txt += self._t("fail", n=failed)
@@ -3700,8 +3722,7 @@ QSplitter::handle:vertical { height:10px; background:transparent; }
 QStatusBar { background:#f2f7f1; color:#4f5b56; border:none; }
 QStatusBar::item { border:none; }
 * { outline: none; }
-QWidget#root, QMainWindow { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,
-    stop:0 #f7fcf4, stop:1 #e4f1e6); }
+QWidget#root, QMainWindow { background:#ffffff; }
 QWidget#trainpage { background:#f4f9f3; }
 
 QFrame#topbar { background:#ffffff; border:1px solid #e2ebe4; border-radius:10px; }
@@ -3798,6 +3819,6 @@ QScrollBar::add-line, QScrollBar::sub-line { height:0; }
 QScrollBar:horizontal { background:transparent; height:10px; }
 QScrollBar::handle:horizontal { background:#cfdcd5; border-radius:5px; }
 
-QStatusBar { background:#f4f9f3; color:#4f5b56; font-size:12px; }
+QStatusBar { background:#ffffff; color:#6d838d; font-size:12px; }
 QStatusBar::item { border:none; }
 """

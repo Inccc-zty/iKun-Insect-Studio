@@ -166,6 +166,18 @@ def main():
               f"{inv['bytes'] / 1e6:.1f} MB，已恢复出厂状态", flush=True)
 
     cfg = Config()
+    # 掩膜尺寸按显存给默认：4GB 及以上 768（实测 4GB 能稳跑），更低 512，纯 CPU 384
+    try:
+        if cfg.get("seg_auto"):
+            import torch
+            if torch.cuda.is_available():
+                _gb = torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
+                cfg.update(seg_size=768 if _gb >= 4 else 512)
+            else:
+                cfg.update(seg_size=384)
+    except Exception:      # noqa: BLE001
+        pass
+
     # 设备不再让用户选：一律 auto（CUDA → MPS → CPU）。老配置里的 cuda/cpu 迁过来。
     if str(cfg.get("device") or "").lower() != "auto":
         cfg.update(device="auto")
