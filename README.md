@@ -40,6 +40,20 @@ This app does those two jobs and writes the result as a sidecar `.xmp` your edit
 
 **Writes a sidecar `.xmp`**: the RAW stays as shot, and your white balance, colour and contrast carry over as they are — everything applies on import.
 
+## The interface
+
+A finished batch: the queue on the left gives EV, crop width and sharpening per photo; the preview on the right shows mask (red), whole box (orange), body box (blue), crop (green) and head point (white ring); the contact sheet below is the same list, clickable.
+
+![Process tab: queue, preview and contact sheet](docs/media/hero.en.png)
+
+For the ones it got wrong, drag the green box edges to re-crop, drag the white ring to move the head point, then hit Apply — it writes back to the same `.xmp`:
+
+![Manual crop and head-point edit](docs/media/crop-edit.en.png)
+
+| Train: refit on your own finished JPEGs | About: version, updates, what each module actually uses |
+|---|---|
+| ![Train tab](docs/media/train.en.png) | ![About tab](docs/media/about.en.png) |
+
 ## Quick start (Windows)
 
 1. Download the release: `…zip.001`, `.002`, `.003` and `join-parts.bat` into **one folder**, run the

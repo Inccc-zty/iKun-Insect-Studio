@@ -268,23 +268,18 @@ Both paths need **at least 50 photos**. The output is a coefficient file, switch
 
 ## 8 What the screens look like
 
-**On launch**: the queue is on the left — drop folders or photos anywhere in the window. Preview and
-contact sheet on the right.
+**A batch loaded**: the queue is on the left — drop folders or photos anywhere in the window. Each
+row gives EV, crop width and sharpening.
 
-![On launch](media/start.en.png)
+**When it finishes**: the preview draws mask (red), whole box (orange), body box (blue), crop (green)
+and the head point (white ring); the contact sheet below is the same list.
 
-**Running**: mask (red), whole box (yellow), body box (blue), crop (green), head point (circle).
+![Process tab](media/hero.en.png)
 
-![Running](media/running.zh.png)
+**Manual fix**: drag the green box edges to re-crop, drag the white ring to move the head point, then
+hit Apply — it writes back to the same `.xmp`.
 
-**When it finishes**: every row shows EV, crop width and sharpening; the right side lets you nudge a
-frame, with the contact sheet below.
-
-![A batch just finished](media/hero.en.png)
-
-Dark mode:
-
-![Dark mode](media/dark.en.png)
+![Manual crop and head-point edit](media/crop-edit.en.png)
 
 **Train tab**: add folders (the count is what you picked), pause, and read the log.
 
