@@ -67,6 +67,11 @@
 
 首次启动后端会预读模型（约 10–20 秒），这段时间可以先拖照片。
 
+**macOS（Apple 芯片 M1 及以上）**：下载 `iKunInsectStudio_macOS_arm64.zip`，解压后把 `.app` 拖进「应用程序」。
+首次打开若提示“无法验证开发者”，右键点图标选「打开」，或者执行一次
+`xattr -dr com.apple.quarantine /Applications/iKunInsectStudio.app`。包没有苹果签名，这一步只清隔离标记。
+**Intel Mac 跑不了**——PyTorch 已不再发布 Intel macOS 的二进制。
+
 > ### 精度按「可用显存」选，选错了会慢十倍
 >
 > 桌面本身先占掉 1.2–2 GB 显存，剩下才是软件能用的。**档位选高了不会报错**——Windows 会偷偷把

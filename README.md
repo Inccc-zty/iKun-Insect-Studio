@@ -66,6 +66,12 @@ For the ones it got wrong, drag the green box edges to re-crop, drag the white r
 
 Models preload in the background for ~10–20 s; you can queue photos meanwhile.
 
+**macOS (Apple silicon, M1 and up)**: download `iKunInsectStudio_macOS_arm64.zip`, unzip, drag the
+`.app` into *Applications*. On first launch, if macOS says it cannot verify the developer, right-click
+the icon and choose *Open*, or run
+`xattr -dr com.apple.quarantine /Applications/iKunInsectStudio.app` once. The bundle is unsigned; that
+only clears the quarantine flag. **Intel Macs will not run it** — PyTorch no longer ships Intel macOS binaries.
+
 > ### Pick the mask tier by *free* VRAM, or it will crawl
 >
 > The desktop takes 1.2–2 GB of VRAM before the app gets any. Choosing a tier that does not fit does
